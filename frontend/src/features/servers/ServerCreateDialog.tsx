@@ -58,11 +58,8 @@ export function ServerCreateDialog({ onCreated }: { onCreated?: (serverId: strin
           </label>
           <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
             Иконка (необязательно, png/jpeg/gif/webp)
-            {/* Файловый input — нативный контрол загрузки, не текстовый примитив:
-                GlassInput не умеет file. check-ui-primitives запрещает <input> в features;
-                здесь исключение осознанное и помечено data-allow-raw-input. */}
-            <input
-              data-allow-raw-input
+            {/* Файловый контрол загрузки: GlassInput не умеет file — исключение с data-allow-raw. */}
+            <input data-allow-raw
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp"
               aria-label="Иконка сервера"

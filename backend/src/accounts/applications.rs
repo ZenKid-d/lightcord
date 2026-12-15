@@ -234,7 +234,7 @@ pub async fn me(
         nickname,
         email,
         is_instance_owner: user.is_instance_owner,
-        avatar_url: avatar_key.map(|k| format!("/api/users/{}/avatar", user.user_id)).or(None),
+        avatar_url: avatar_key.map(|_k| format!("/api/users/{}/avatar", user.user_id)),
         presence: presence.as_str().to_string(),
     }))
 }

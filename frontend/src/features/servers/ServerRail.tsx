@@ -17,7 +17,7 @@ export function ServerRail({ servers, activeServerId, onSelect, onCreate }: Serv
       {servers.map((s) => {
         const active = s.id === activeServerId
         return (
-          <button
+          <button data-allow-raw
             key={s.id}
             type="button"
             onClick={() => onSelect(s.id)}
@@ -44,7 +44,7 @@ export function ServerRail({ servers, activeServerId, onSelect, onCreate }: Serv
           </button>
         )
       })}
-      <button
+      <button data-allow-raw
         type="button"
         onClick={onCreate}
         aria-label="Создать сервер"

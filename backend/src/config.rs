@@ -99,7 +99,7 @@ impl std::str::FromStr for IpCidr {
 
 impl IpCidr {
     pub fn contains(&self, ip: IpAddr) -> bool {
-        match (*self, ip) {
+        match (self.clone(), ip) {
             (Self::V4 { network, prefix }, IpAddr::V4(addr)) => {
                 if prefix == 0 { return true; }
                 let mask: u32 = u32::MAX << (32 - prefix as u32);

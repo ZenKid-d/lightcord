@@ -8,7 +8,6 @@ export interface MessageLike {
   channel_id: string | null
   dm_thread_id: string | null
   created_at: string
-  [key: string]: unknown
 }
 
 export interface RealtimeState<M extends MessageLike = MessageLike> {

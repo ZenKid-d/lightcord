@@ -131,7 +131,7 @@ export function ProfilePage() {
             <GlassButton size="sm" onClick={() => fileRef.current?.click()} disabled={avatarMutation.isPending}>
               {avatarMutation.isPending ? 'Загружаем…' : 'Сменить аватарку'}
             </GlassButton>
-            <input
+            <input data-allow-raw
               ref={fileRef}
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp"

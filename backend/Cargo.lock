@@ -944,6 +944,7 @@ dependencies = [
  "iana-time-zone",
  "js-sys",
  "num-traits",
+ "serde",
  "wasm-bindgen",
  "windows-link 0.2.1",
 ]
@@ -2638,6 +2639,7 @@ dependencies = [
  "argon2",
  "aws-config",
  "aws-sdk-s3",
+ "aws-smithy-types",
  "axum",
  "base64 0.22.1",
  "chrono",

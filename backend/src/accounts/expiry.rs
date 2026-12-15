@@ -32,6 +32,7 @@ pub async fn purge_old_sessions(pool: &PgPool) -> Result<u64, sqlx::Error> {
 }
 
 pub fn spawn_expiry_jobs(pool: PgPool) {
+    let pool2 = pool.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(3600));
         tick.tick().await; // first tick immediate-ish; keep simple
@@ -42,7 +43,6 @@ pub fn spawn_expiry_jobs(pool: PgPool) {
             tracing::info!(at = %Utc::now(), "expiry jobs ran");
         }
     });
-    let pool2 = pool.clone();
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(24 * 3600));
         tick.tick().await;

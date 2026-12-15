@@ -10,13 +10,15 @@ pub fn valid_reaction_emoji(s: &str) -> bool {
     // Heuristic used here: after stripping ZWJ sequences, skin-tone modifiers,
     // variation selectors and regional-indicator pairs, exactly one pictograph remains.
     let clusters = grapheme_clusters(s);
-    clusters == 1 && s.chars().any(|c| is_pictograph_start(c));
+    clusters == 1 && s.chars().any(|c| is_pictograph_start(c))
 }
 
 fn is_pictograph_start(c: char) -> bool {
     // Broad ranges covering emoji pictographs (approximation, tested against fixtures below).
+    // Regional indicators (flags) count as pictograph starts too: 🇷🇺 is a valid reaction.
     let cp = c as u32;
-    (0x1F300..=0x1FAFF).contains(&cp)
+    (0x1F1E6..=0x1F1FF).contains(&cp)
+        || (0x1F300..=0x1FAFF).contains(&cp)
         || (0x2600..=0x27BF).contains(&cp)
         || (0x2300..=0x23FF).contains(&cp)
         || (0x2194..=0x21AA).contains(&cp)

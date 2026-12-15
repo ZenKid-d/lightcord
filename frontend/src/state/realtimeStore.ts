@@ -14,6 +14,7 @@ import type { MessageSummary } from '@/api/types'
 // Среда для S4/S5: MessageList/Composer подключатся к byScope отсюда.
 
 interface RealtimeStore extends RealtimeState<MessageSummary> {
+  byScope: Record<string, MessageSummary[]>
   lastRead: Record<string, { messageId: string | null; at: string | null }>
   hydrate: (scope: string, messages: MessageSummary[]) => void
   markRead: (key: string, messageId: string | null) => void
@@ -52,7 +53,7 @@ export function ensureRealtimeWired(): void {
 }
 
 export const useRealtimeStore = create<RealtimeStore>((set, get) => ({
-  ...realtimeInitialState,
+  ...(realtimeInitialState as RealtimeState<MessageSummary>),
   lastRead: {},
   hydrate(scope, messages) {
     const seen = new Set(get().seen)

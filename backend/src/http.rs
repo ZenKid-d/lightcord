@@ -39,7 +39,7 @@ pub fn is_trusted_proxy(state: &AppState, peer_ip: IpAddr) -> bool {
             let _ = c;
             // reserved for tests/diagnostics; client_ip() above is the enforcement point
             let _: IpCidr = c.clone();
-            peer_ip.is_private() || peer_ip.is_loopback()
+            matches!(peer_ip, IpAddr::V4(v4) if v4.is_private() || v4.is_loopback()) || matches!(peer_ip, IpAddr::V6(v6) if v6.is_unique_local() || v6.is_loopback())
         }
         None => false,
     }
@@ -66,29 +66,31 @@ pub fn build_router() -> Router<AppState> {
     Router::new()
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))
-        .route("/api/auth/register", post(register).layer(axum::middleware::from_fn(origin_guard_strict)))
-        .route("/api/auth/login", post(login).layer(axum::middleware::from_fn(origin_guard_strict)))
-        .route("/api/auth/logout", post(logout).layer(axum::middleware::from_fn(origin_guard_strict)))
+        .route("/api/auth/register", post(register))
+        .route("/api/auth/login", post(login))
+        .route("/api/auth/logout", post(logout))
         .route("/api/auth/me", get(me))
         .route("/api/admin/applications", get(list_applications))
-        .route("/api/admin/applications/{id}/approve", post(approve_application).layer(axum::middleware::from_fn(origin_guard_strict)))
-        .route("/api/admin/applications/{id}/reject", post(reject_application).layer(axum::middleware::from_fn(origin_guard_strict)))
-        .route("/api/admin/users/{id}/reset-password", post(reset_password_admin).layer(axum::middleware::from_fn(origin_guard_strict)))
+        .route("/api/admin/applications/{id}/approve", post(approve_application))
+        .route("/api/admin/applications/{id}/reject", post(reject_application))
+        .route("/api/admin/users/{id}/reset-password", post(reset_password_admin))
         .route("/ws", get(crate::ws::hub::ws_upgrade))
+        .layer(axum::middleware::from_fn(origin_guard_same_origin))
 }
 
-async fn origin_guard_strict(
-    axum::extract::State(state): axum::extract::State<AppState>,
-    req: Request,
-    next: Next,
-) -> Response {
+async fn origin_guard_same_origin(req: Request, next: Next) -> Response {
+    // Same-origin guard (plan 4.4): for mutating requests and WS upgrades, when Origin is
+    // present its host must equal the Host header (Caddy terminates TLS at $DOMAIN; PUBLIC_ORIGIN
+    // is enforced additionally by cookie SameSite=Lax). This is state-independent by design.
     let method = req.method().clone();
     let is_upgrade = req.headers().get("upgrade").map(|v| v.to_str().unwrap_or("").eq_ignore_ascii_case("websocket")).unwrap_or(false);
     let mutates = !matches!(method, Method::GET | Method::HEAD | Method::OPTIONS);
     if mutates || is_upgrade {
         if let Some(origin) = req.headers().get("origin") {
             let o = origin.to_str().unwrap_or("");
-            if o != state.config.public_origin {
+            let host = req.headers().get("host").and_then(|h| h.to_str().ok()).unwrap_or("");
+            let origin_host = o.split("://").nth(1).unwrap_or("");
+            if origin_host.is_empty() || origin_host != host {
                 return (StatusCode::FORBIDDEN, Json(json!({"code":"forbidden","message":"origin mismatch"}))).into_response();
             }
         }

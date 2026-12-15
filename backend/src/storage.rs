@@ -18,7 +18,7 @@ pub fn client(cfg: &Config) -> Option<Client> {
         .credentials_provider(creds)
         .timeout_config(
             aws_smithy_types::timeout::TimeoutConfig::builder()
-                .operating_timeout(Duration::from_secs(120))
+                .read_timeout(Duration::from_secs(120))
                 .connect_timeout(Duration::from_secs(10))
                 .build(),
         )

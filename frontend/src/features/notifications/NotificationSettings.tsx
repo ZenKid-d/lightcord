@@ -1,10 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { api, ApiError } from '@/api/client'
 import type { NotificationLevel, NotificationSettings } from '@/api/types'
-import { GlassButton, GlassCard, GlassTabs, toastError, toastSuccess } from '@/ui'
+import { useSessionStore } from '@/state/sessionStore'
+import { GlassButton, GlassCard, GlassTabs, Switch, toastError, toastSuccess } from '@/ui'
 
 // Настройки push (§4.10): уровень dm_mentions|all, push_enabled, admin_application_push.
 // Разрешение браузера запрашивается ТОЛЬКО по жесту пользователя (кнопка ниже).
+// Загрузка начальных значений: GET /api/me/notification-settings (нет маршрута на бэкенде S4-стаба —
+// панель работает и с initial-пропсом; при ошибке загрузки остаётся дефолт dm_mentions).
 const cardStyle: React.CSSProperties = { maxWidth: 480, width: '100%', padding: 28 }
 
 async function urlBase64ToUint8Array(base64: string): Promise<Uint8Array> {
@@ -16,11 +20,34 @@ async function urlBase64ToUint8Array(base64: string): Promise<Uint8Array> {
   return out
 }
 
-export function NotificationSettingsPanel({ initial }: { initial: NotificationSettings }) {
-  const [level, setLevel] = useState<NotificationLevel>(initial.level)
-  const [pushEnabled, setPushEnabled] = useState(initial.push_enabled)
-  const [adminPush, setAdminPush] = useState(initial.admin_application_push)
+const DEFAULT_SETTINGS: NotificationSettings = {
+  level: 'dm_mentions',
+  push_enabled: true,
+  admin_application_push: false,
+}
+
+export function NotificationSettingsPanel({ initial }: { initial?: NotificationSettings }) {
+  const me = useSessionStore((s) => s.me)
+  const isOwner = Boolean(me?.is_instance_owner)
+  const [level, setLevel] = useState<NotificationLevel>(initial?.level ?? DEFAULT_SETTINGS.level)
+  const [pushEnabled, setPushEnabled] = useState(initial?.push_enabled ?? DEFAULT_SETTINGS.push_enabled)
+  const [adminPush, setAdminPush] = useState(initial?.admin_application_push ?? false)
   const [busy, setBusy] = useState(false)
+
+  const remote = useQuery<NotificationSettings>({
+    queryKey: ['notification-settings'],
+    queryFn: () => api.get<NotificationSettings>('/api/me/notification-settings'),
+    enabled: !initial,
+    retry: false,
+  })
+
+  useEffect(() => {
+    if (remote.data) {
+      setLevel(remote.data.level)
+      setPushEnabled(remote.data.push_enabled)
+      setAdminPush(remote.data.admin_application_push)
+    }
+  }, [remote.data])
 
   const enableBrowserPush = async () => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
@@ -71,6 +98,9 @@ export function NotificationSettingsPanel({ initial }: { initial: NotificationSe
     <GlassCard className="w-full" >
       <div style={cardStyle}>
         <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>Уведомления</h2>
+        {remote.isLoading && !initial ? (
+          <p style={{ fontSize: 13, color: 'var(--lc-text-dim)' }}>Загружаем настройки…</p>
+        ) : null}
         <div style={{ display: 'grid', gap: 14 }}>
           <div>
             <div style={{ fontSize: 13, marginBottom: 6 }}>Какие события будят при закрытой вкладке</div>
@@ -84,22 +114,15 @@ export function NotificationSettingsPanel({ initial }: { initial: NotificationSe
               ]}
             />
           </div>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
-            <input data-allow-raw
-              type="checkbox"
-              checked={pushEnabled}
-              onChange={(e) => setPushEnabled(e.target.checked)}
-            />
-            Push-уведомления включены
-          </label>
-          <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
-            <input data-allow-raw
-              type="checkbox"
+          <Switch checked={pushEnabled} onChange={setPushEnabled} label="Push-уведомления включены" />
+          {isOwner ? (
+            <Switch
               checked={adminPush}
-              onChange={(e) => setAdminPush(e.target.checked)}
+              onChange={setAdminPush}
+              label="Уведомлять о новых заявках"
+              description="Только для владельца инстанса"
             />
-            Уведомлять о новых заявках (только для владельца инстанса)
-          </label>
+          ) : null}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <GlassButton size="sm" onClick={enableBrowserPush}>
               Разрешить уведомления в браузере

@@ -1,29 +1,48 @@
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/api/client'
-import type { ChannelSummary, MemberSummary, ServerSummary } from '@/api/types'
+import type { ChannelSummary, DmThreadSummary, MemberSummary, PublicUser, ServerSummary } from '@/api/types'
+import { onWsFrame, useWsStore } from '@/api/ws'
 import { ServerRail } from './ServerRail'
 import { ChannelList } from './ChannelList'
 import { MembersPanel } from './MembersPanel'
 import { ServerCreateDialog } from './ServerCreateDialog'
+import { ServerSettingsDialog } from './ServerSettings'
+import { ChannelCreateDialog, ChannelRenameDialog } from './ChannelAdmin'
 import { InviteDialog } from '@/features/invites/InviteDialog'
 import { MessageList } from '@/features/realtime/MessageList'
 import { Composer } from '@/features/realtime/Composer'
+import { DmPanel } from '@/features/realtime/DmPanel'
+import { SearchDialog, type SearchHit } from '@/features/realtime/SearchDialog'
 import { VoiceBar } from '@/features/voice/VoiceBar'
 import { AppShell } from '@/shell/AppShell'
 import type { MobileTab } from '@/shell/MobileNav'
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { GlassButton } from '@/ui'
+import { GlassButton, toastSuccess } from '@/ui'
 import { useSessionStore } from '@/state/sessionStore'
+import { useUnreadStore, normalizeUnreadResponse } from '@/state/unreadStore'
+import { scopeKey } from '@/state/realtimeStore'
 
-// ShellPage: страница приложения после входа.
-// S3/S4/S5 наполняют: серверы, каналы, сообщения, голос (здесь — скелет с реальными запросами S3-части).
+// ShellPage (S3/S4 wired):
+// - серверы/каналы/участники — реальные запросы (GET /api/servers, /channels, /members);
+// - WS: sub на server топик активного сервера, unread.updated → unreadStore, member/channel.changed → инвалидация;
+// - чат: текстовый канал ИЛИ DM-тред (DmPanel выбирает, серверный чат сбрасывается);
+// - поиск: диалог с прыжком к сообщению (highlight);
+// - настройки уведомлений — в профиле (NotificationSettingsPanel смонтирован в ProfilePage).
+
+type View = { kind: 'channel'; channelId: string } | { kind: 'dm'; dmId: string; peer: PublicUser } | { kind: 'none' }
 
 export function ShellPage() {
   const me = useSessionStore((s) => s.me)
+  const meId = me?.id ?? null
+  const queryClient = useQueryClient()
   const [activeServerId, setActiveServerId] = useState<string | null>(null)
   const [activeChannelId, setActiveChannelId] = useState<string | null>(null)
+  const [view, setView] = useState<View>({ kind: 'none' })
   const [mobileTab, setMobileTab] = useState<MobileTab>('channels')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [highlightMessageId, setHighlightMessageId] = useState<string | null>(null)
+  const [renameTarget, setRenameTarget] = useState<ChannelSummary | null>(null)
 
   const serversQuery = useQuery<ServerSummary[]>({
     queryKey: ['servers'],
@@ -32,6 +51,7 @@ export function ShellPage() {
   const servers = serversQuery.data ?? []
   const effectiveServerId = activeServerId ?? servers[0]?.id ?? null
   const activeServer = servers.find((s) => s.id === effectiveServerId) ?? null
+  const isServerOwner = Boolean(activeServer && meId && activeServer.owner_id === meId)
 
   const channelsQuery = useQuery<ChannelSummary[]>({
     queryKey: ['channels', effectiveServerId],
@@ -46,6 +66,103 @@ export function ShellPage() {
     queryFn: () => api.get<MemberSummary[]>(`/api/servers/${effectiveServerId}/members`),
     enabled: Boolean(effectiveServerId),
   })
+  const members = membersQuery.data ?? []
+  const myMember = members.find((m) => m.user_id === meId) ?? null
+  const isAdmin = Boolean(myMember?.role === 'admin' || isServerOwner)
+
+  // Непрочитанные при загрузке (AC-23): GET /api/me/unread → unreadStore.
+  const unreadQuery = useQuery({
+    queryKey: ['unread'],
+    queryFn: () => api.get<unknown>('/api/me/unread'),
+    retry: false,
+  })
+  useEffect(() => {
+    if (!unreadQuery.data) return
+    const { channels: ch, dms } = normalizeUnreadResponse(unreadQuery.data)
+    useUnreadStore.getState().hydrate(ch, dms)
+  }, [unreadQuery.data])
+
+  // WS-подписки и реакции на серверные кадры.
+  useEffect(() => {
+    const send = useWsStore.getState().send
+    if (effectiveServerId) send({ type: 'sub', scope: 'server', id: effectiveServerId })
+    const off = onWsFrame((frame) => {
+      if (frame.type === 'unread.updated') {
+        useUnreadStore.getState().applyFrame(frame)
+      }
+      if (frame.type === 'member.changed' && frame.server_id === effectiveServerId) {
+        void queryClient.invalidateQueries({ queryKey: ['members', effectiveServerId] })
+        void queryClient.invalidateQueries({ queryKey: ['servers'] })
+      }
+      if (frame.type === 'channel.changed' && frame.server_id === effectiveServerId) {
+        void queryClient.invalidateQueries({ queryKey: ['channels', effectiveServerId] })
+      }
+      if (frame.type === 'membership.revoked') {
+        toastSuccess('Доступ к серверу изменён')
+        void queryClient.invalidateQueries({ queryKey: ['servers'] })
+        void queryClient.invalidateQueries({ queryKey: ['members', effectiveServerId] })
+        void queryClient.invalidateQueries({ queryKey: ['channels', effectiveServerId] })
+        useUnreadStore.getState().reset()
+      }
+      if (frame.type === 'dm.created') {
+        void queryClient.invalidateQueries({ queryKey: ['dms'] })
+      }
+    })
+    return () => {
+      if (effectiveServerId) send({ type: 'unsub', scope: 'server', id: effectiveServerId })
+      off()
+    }
+  }, [effectiveServerId, queryClient])
+
+  // Сброс read-state активного канала/DM при открытии (POST /api/read-states).
+  useEffect(() => {
+    if (view.kind === 'channel') {
+      useUnreadStore.getState().clearChannel(view.channelId)
+      void api.post('/api/read-states', { scope: 'channel', id: view.channelId }).catch(() => undefined)
+    }
+    if (view.kind === 'dm') {
+      useUnreadStore.getState().clearDm(view.dmId)
+      void api.post('/api/read-states', { scope: 'dm', id: view.dmId }).catch(() => undefined)
+    }
+  }, [view])
+
+  useEffect(() => {
+    if (view.kind === 'none' && effectiveChannelId) {
+      setView({ kind: 'channel', channelId: effectiveChannelId })
+    }
+  }, [effectiveChannelId, view.kind])
+
+  const openDm = (dmId: string, peer: PublicUser) => {
+    setView({ kind: 'dm', dmId, peer })
+    setMobileTab('channels')
+  }
+
+  const openDmByUser = (userId: string) => {
+    void (async () => {
+      try {
+        const thread = await api.post<DmThreadSummary>('/api/dms', { userId })
+        openDm(thread.id, thread.peer)
+        void queryClient.invalidateQueries({ queryKey: ['dms'] })
+      } catch {
+        toastSuccess('Не удалось открыть диалог')
+      }
+    })()
+  }
+
+  const onSearchJump = (hit: SearchHit) => {
+    setSearchOpen(false)
+    setHighlightMessageId(hit.id)
+    window.setTimeout(() => setHighlightMessageId(null), 4000)
+    if (hit.dm_thread_id) {
+      setView({ kind: 'dm', dmId: hit.dm_thread_id, peer: { id: hit.author_id, nickname: hit.author_nickname, avatar_url: null, presence: 'online' } })
+    } else if (hit.channel_id) {
+      const ch = channels.find((c) => c.id === hit.channel_id)
+      if (ch) setActiveServerId(ch.server_id)
+      setActiveChannelId(hit.channel_id)
+      setView({ kind: 'channel', channelId: hit.channel_id })
+    }
+    setMobileTab('channels')
+  }
 
   const profileLink = (
     <div style={{ display: 'grid', gap: 8 }}>
@@ -68,54 +185,157 @@ export function ShellPage() {
         onSelect={(id) => {
           setActiveServerId(id)
           setActiveChannelId(null)
+          setView({ kind: 'none' })
         }}
         onCreate={() => undefined}
       />
       <div style={{ padding: '0 8px 8px' }}>
-        <ServerCreateDialog />
+        <ServerCreateDialog
+          onCreated={(id) => {
+            setActiveServerId(id)
+            void queryClient.invalidateQueries({ queryKey: ['servers'] })
+          }}
+        />
       </div>
     </div>
   )
 
-  const channelsPanel = effectiveServerId ? (
+  const channelsPanel = (
     <div style={{ display: 'grid', gap: 10 }}>
-      <ChannelList
-        channels={channels}
-        activeChannelId={effectiveChannelId}
-        onSelect={(id) => {
-          setActiveChannelId(id)
-          setMobileTab('channels')
-        }}
-      />
-      {activeServer ? <InviteDialog serverId={activeServer.id} serverName={activeServer.name} /> : null}
+      {activeServer ? (
+        <>
+          <ChannelList
+            channels={channels}
+            activeChannelId={view.kind === 'channel' ? view.channelId : effectiveChannelId}
+            onSelect={(id) => {
+              setActiveChannelId(id)
+              setView({ kind: 'channel', channelId: id })
+              setMobileTab('channels')
+            }}
+            meId={meId}
+            isAdmin={isAdmin}
+            onRename={(ch) => setRenameTarget(ch)}
+          />
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {isAdmin ? (
+              <ChannelCreateDialog
+                serverId={activeServer.id}
+                onCreated={(ch) => {
+                  setActiveChannelId(ch.id)
+                  setView({ kind: 'channel', channelId: ch.id })
+                }}
+              />
+            ) : null}
+            <InviteDialog serverId={activeServer.id} serverName={activeServer.name} />
+            <ServerSettingsDialog
+              serverId={activeServer.id}
+              serverName={activeServer.name}
+              isOwner={isServerOwner}
+              members={members}
+              onDeleted={() => {
+                setActiveServerId(null)
+                setView({ kind: 'none' })
+              }}
+            />
+          </div>
+        </>
+      ) : (
+        <p style={{ color: 'var(--lc-text-dim)', fontSize: 13 }}>Сначала создайте сервер или примите приглашение.</p>
+      )}
+      <div style={{ borderTop: '1px solid var(--lc-border)', paddingTop: 10 }}>
+        <DmPanel activeDmId={view.kind === 'dm' ? view.dmId : null} onSelect={openDm} />
+      </div>
     </div>
-  ) : (
-    <p style={{ color: 'var(--lc-text-dim)', fontSize: 13 }}>Сначала создайте сервер или примите приглашение.</p>
   )
 
-  const chat = effectiveChannelId ? (
-    <>
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 14 }}>
-        <MessageList channelId={effectiveChannelId} scope={`ch:${effectiveChannelId}`} />
-      </div>
-      <div style={{ padding: 12, borderTop: '1px solid var(--lc-border)' }}>
-        <Composer channelId={effectiveChannelId} />
-      </div>
-    </>
-  ) : (
-    <div style={{ padding: 20, color: 'var(--lc-text-dim)' }}>Выберите текстовый канал слева.</div>
+  const chatHeader = (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid var(--lc-border)', flexWrap: 'wrap' }}>
+      <strong style={{ fontSize: 15, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        {view.kind === 'channel'
+          ? `# ${channels.find((c) => c.id === view.channelId)?.name ?? ''}`
+          : view.kind === 'dm'
+            ? view.peer.nickname
+            : activeServer?.name ?? 'LightCord'}
+      </strong>
+      <GlassButton size="sm" onClick={() => setSearchOpen((v) => !v)} aria-label="Поиск сообщений">
+        Поиск
+      </GlassButton>
+    </div>
   )
+
+  const chat = (
+    <>
+      {chatHeader}
+      {searchOpen ? (
+        <div style={{ padding: 12, borderBottom: '1px solid var(--lc-border)' }}>
+          <SearchDialog
+            scope={view.kind === 'dm' ? `dm:${view.dmId}` : effectiveServerId ? `server:${effectiveServerId}` : null}
+            onJump={onSearchJump}
+            onClose={() => setSearchOpen(false)}
+          />
+        </div>
+      ) : null}
+      {view.kind === 'channel' ? (
+        <>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 14 }}>
+            <MessageList
+              channelId={view.channelId}
+              scope={scopeKey(view.channelId, null)}
+              meId={meId}
+              canDeleteOthers={isAdmin || Boolean(me?.is_instance_owner)}
+              highlightMessageId={highlightMessageId}
+            />
+          </div>
+          <div style={{ padding: 12, borderTop: '1px solid var(--lc-border)' }}>
+            <Composer channelId={view.channelId} />
+          </div>
+        </>
+      ) : view.kind === 'dm' ? (
+        <>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 14 }}>
+            <MessageList
+              dmThreadId={view.dmId}
+              scope={scopeKey(null, view.dmId)}
+              meId={meId}
+              canDeleteOthers={Boolean(me?.is_instance_owner)}
+              highlightMessageId={highlightMessageId}
+            />
+          </div>
+          <div style={{ padding: 12, borderTop: '1px solid var(--lc-border)' }}>
+            <Composer dmThreadId={view.dmId} />
+          </div>
+        </>
+      ) : (
+        <div style={{ padding: 20, color: 'var(--lc-text-dim)' }}>Выберите канал или диалог слева.</div>
+      )}
+    </>
+  )
+
+  const voiceChannelId =
+    view.kind === 'channel' ? (channels.find((c) => c.id === view.channelId && c.kind === 'voice')?.id ?? null) : null
 
   return (
-    <AppShell
-      rail={rail}
-      channels={channelsPanel}
-      chat={chat}
-      members={<MembersPanel members={membersQuery.data ?? []} />}
-      voiceBar={<VoiceBar channelId={effectiveChannelId} />}
-      mobileTab={mobileTab}
-      onMobileTab={setMobileTab}
-      profileLink={profileLink}
-    />
+    <>
+      <AppShell
+        rail={rail}
+        channels={channelsPanel}
+        chat={chat}
+        members={
+          <MembersPanel
+            members={members}
+            serverId={effectiveServerId}
+            meId={meId}
+            isOwner={isServerOwner}
+            isAdmin={isAdmin}
+            onOpenDm={openDmByUser}
+          />
+        }
+        voiceBar={<VoiceBar channelId={voiceChannelId} />}
+        mobileTab={mobileTab}
+        onMobileTab={setMobileTab}
+        profileLink={profileLink}
+      />
+      {renameTarget ? <ChannelRenameDialog channel={renameTarget} /> : null}
+    </>
   )
 }

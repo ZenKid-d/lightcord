@@ -9,6 +9,7 @@ import {
 } from './realtimeReducer'
 import { onWsFrame, useWsStore } from '@/api/ws'
 import type { MessageSummary } from '@/api/types'
+import { useUnreadStore } from './unreadStore'
 
 // Realtime-стор: подписки на скопы (каналы/DM), входящие WS-кадры → редьюсер.
 // Среда для S4/S5: MessageList/Composer подключатся к byScope отсюда.
@@ -36,6 +37,13 @@ export function ensureRealtimeWired(): void {
     }
     if (frame.type === 'resync') {
       useRealtimeStore.setState({ needsResync: true })
+    }
+    if (frame.type === 'unread.updated') {
+      useUnreadStore.getState().applyFrame(frame)
+    }
+    if (frame.type === 'reaction.updated') {
+      // Реакции: оптимистично не меняем — придёт message.updated с новым состоянием.
+      // Отдельный счётчик в кадре не несёт mine-флага, поэтому ждём полную сводку.
     }
   })
   // Активность пользователя для presence-idle на сервере.

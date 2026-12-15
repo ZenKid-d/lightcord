@@ -5,6 +5,7 @@ import { api, ApiError } from '@/api/client'
 import type { Me } from '@/api/types'
 import { useSessionStore } from '@/state/sessionStore'
 import { GlassButton, GlassCard, GlassInput, toastError, toastSuccess } from '@/ui'
+import { NotificationSettingsPanel } from '@/features/notifications/NotificationSettings'
 
 const cardStyle: React.CSSProperties = { maxWidth: 480, width: '100%', padding: 28 }
 
@@ -142,6 +143,10 @@ export function ProfilePage() {
                 e.target.value = ''
               }}
             />
+          </div>
+
+          <div style={{ marginTop: 20 }}>
+            <NotificationSettingsPanel />
           </div>
 
           <p style={{ marginTop: 20, fontSize: 13 }}>

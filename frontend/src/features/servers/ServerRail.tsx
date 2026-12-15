@@ -1,4 +1,3 @@
-import { GlassBadge } from '@/ui'
 import type { ServerSummary } from '@/api/types'
 
 // Левая рельса серверов (S3 наполнит данными; здесь — типизированный скелет).
@@ -17,8 +16,8 @@ export function ServerRail({ servers, activeServerId, onSelect, onCreate }: Serv
       {servers.map((s) => {
         const active = s.id === activeServerId
         return (
+          <span key={s.id} style={{ position: 'relative', display: 'inline-block' }}>
           <button data-allow-raw
-            key={s.id}
             type="button"
             onClick={() => onSelect(s.id)}
             aria-label={s.name}
@@ -42,6 +41,29 @@ export function ServerRail({ servers, activeServerId, onSelect, onCreate }: Serv
               s.name.slice(0, 1).toUpperCase()
             )}
           </button>
+          {s.unread_mentions > 0 ? (
+            <span
+              aria-label={`Упоминаний: ${s.unread_mentions}`}
+              style={{
+                position: 'absolute',
+                right: -4,
+                bottom: -4,
+                minWidth: 18,
+                height: 18,
+                padding: '0 5px',
+                borderRadius: 999,
+                background: 'var(--lc-danger)',
+                color: '#fff',
+                fontSize: 11,
+                fontWeight: 700,
+                display: 'grid',
+                placeItems: 'center',
+              }}
+            >
+              {s.unread_mentions > 99 ? '99+' : s.unread_mentions}
+            </span>
+          ) : null}
+          </span>
         )
       })}
       <button data-allow-raw
@@ -62,12 +84,6 @@ export function ServerRail({ servers, activeServerId, onSelect, onCreate }: Serv
       >
         +
       </button>
-      {servers.some((s) => s.unread_mentions > 0) ? (
-        <div aria-hidden style={{ display: 'none' }}>
-          {/* бейджи непрочитанных рендерятся в rail-item; здесь — страховка доступности */}
-          <GlassBadge>●</GlassBadge>
-        </div>
-      ) : null}
     </nav>
   )
 }

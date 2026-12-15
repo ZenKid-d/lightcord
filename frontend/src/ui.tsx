@@ -16,6 +16,15 @@ export {
 export { GlassInput } from '@/components/liquid-glass/glass-input'
 export { GlassSearch } from '@/components/liquid-glass/glass-search'
 export { GlassSelect } from '@/components/liquid-glass/glass-select'
+export { Switch } from '@/components/liquid-glass/controls/Switch'
+export { Checkbox } from '@/components/liquid-glass/controls/Checkbox'
+export {
+  GlassMenu,
+  GlassMenuTrigger,
+  GlassMenuContent,
+  GlassMenuItem,
+  GlassMenuSeparator,
+} from '@/components/liquid-glass/glass-menu'
 
 /** Тостер: один экземпляр на приложение, монтируется в App. */
 export function AppToaster() {

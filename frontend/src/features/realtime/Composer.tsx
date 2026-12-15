@@ -3,20 +3,34 @@ import { api, ApiError } from '@/api/client'
 import { useQueryClient } from '@tanstack/react-query'
 import { GlassButton, GlassInput, toastError } from '@/ui'
 
-// Композер (S4 скелет): текст + вложения (POST /api/attachments → attachment_ids в POST сообщения).
+// Композер (S4): текст + вложения.
+// - Enter — отправить, Shift+Enter — новая строка (GlassInput однострочный: Enter ловим keydown).
+// - Вложения: POST /api/attachments multipart, клиентский лимит 50 МиБ, превью картинок через thumb_url после upload (id → GET ?variant=thumb отдаёт бэкенд).
+// - После send — инвалидация ленты (WS message.created придёт всем, включая отправителя).
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
 
-export function Composer({ channelId }: { channelId: string }) {
+export interface ComposerProps {
+  channelId?: string | null
+  dmThreadId?: string | null
+  placeholder?: string
+}
+
+export function Composer({ channelId, dmThreadId, placeholder }: ComposerProps) {
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState<string | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const targetPath = dmThreadId ? `/api/dms/${dmThreadId}/messages` : `/api/channels/${channelId}/messages`
+  const queryKey = dmThreadId ? ['dm-messages', dmThreadId] : ['messages', channelId]
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const content = text.trim()
     if (!content && files.length === 0) return
+    if (!channelId && !dmThreadId) return
     setBusy(true)
     try {
       const attachmentIds: string[] = []
@@ -25,19 +39,29 @@ export function Composer({ channelId }: { channelId: string }) {
           toastError(`Файл «${file.name}» больше 50 МиБ`)
           continue
         }
+        setUploading(file.name)
         const fd = new FormData()
         fd.append('file', file)
         const up = await api.upload<{ id: string }>('/api/attachments', fd)
         attachmentIds.push(up.id)
       }
-      await api.post(`/api/channels/${channelId}/messages`, { content, attachment_ids: attachmentIds })
+      setUploading(null)
+      await api.post(targetPath, { content, attachment_ids: attachmentIds })
       setText('')
       setFiles([])
-      void queryClient.invalidateQueries({ queryKey: ['messages', channelId] })
+      void queryClient.invalidateQueries({ queryKey })
     } catch (err) {
       toastError('Не удалось отправить', err instanceof ApiError ? err.message : undefined)
     } finally {
       setBusy(false)
+      setUploading(null)
+    }
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      void submit(e as unknown as FormEvent)
     }
   }
 
@@ -46,18 +70,22 @@ export function Composer({ channelId }: { channelId: string }) {
       {files.length > 0 ? (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 12 }}>
           {files.map((f) => (
-            <li key={f.name} style={{ padding: '4px 8px', borderRadius: 999, background: 'var(--lc-panel-strong)' }}>
-              {f.name} ({Math.max(1, Math.round(f.size / 1024))} КБ)
+            <li key={`${f.name}-${f.size}`} style={{ padding: '4px 8px', borderRadius: 999, background: 'var(--lc-panel-strong)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+              <span>{f.name} ({Math.max(1, Math.round(f.size / 1024))} КБ)</span>
+              <button data-allow-raw type="button" aria-label={`Убрать ${f.name}`} onClick={() => setFiles(files.filter((x) => x !== f))} style={{ background: 'transparent', border: 0, color: 'var(--lc-text-dim)', cursor: 'pointer' }}>
+                ✕
+              </button>
             </li>
           ))}
         </ul>
       ) : null}
+      {uploading ? <p style={{ margin: 0, fontSize: 12, color: 'var(--lc-text-dim)' }}>Загружаем: {uploading}…</p> : null}
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ flex: 1, minWidth: 0 }} onKeyDown={onKeyDown}>
           <GlassInput
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Сообщение… (@ник — упомянуть)"
+            placeholder={placeholder ?? 'Сообщение… (@ник — упомянуть)'}
             aria-label="Текст сообщения"
             className="w-full"
           />
@@ -72,11 +100,20 @@ export function Composer({ channelId }: { channelId: string }) {
           hidden
           aria-label="Файлы для вложения"
           onChange={(e) => {
-            setFiles(Array.from(e.target.files ?? []))
+            const picked = Array.from(e.target.files ?? [])
+            const ok: File[] = []
+            for (const f of picked) {
+              if (f.size > MAX_ATTACHMENT_BYTES) {
+                toastError(`Файл «${f.name}» больше 50 МиБ — не прикреплён`)
+                continue
+              }
+              ok.push(f)
+            }
+            setFiles((prev) => [...prev, ...ok])
             e.target.value = ''
           }}
         />
-        <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={busy}>
+        <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={busy || (!text.trim() && files.length === 0)}>
           {busy ? '…' : 'Отправить'}
         </GlassButton>
       </div>

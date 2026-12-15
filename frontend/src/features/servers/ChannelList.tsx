@@ -1,23 +1,46 @@
-import type { ChannelSummary } from '@/api/types'
-import { GlassBadge } from '@/ui'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { api, ApiError } from '@/api/client'
+import type { ChannelSummary, MemberRole, MemberSummary } from '@/api/types'
+import { GlassBadge, GlassMenu, GlassMenuContent, GlassMenuItem, GlassMenuSeparator, GlassMenuTrigger, toastError, toastSuccess } from '@/ui'
+import { deleteChannel } from './ChannelAdmin'
 
-// Список каналов сервера (S3). Текстовые и голосовые — секциями; непрочитанные — бейджами.
+// Список каналов сервера (S3): текстовые/голосовые секциями, бейджи unread/mentions из unreadStore,
+// меню канала (переименовать/удалить) только для админов — вызывает callback'и ShellPage.
+// PATCH /api/channels/{id} обрабатывается в ChannelAdmin (диалог переименования).
+
 export function ChannelList({
   channels,
   activeChannelId,
   onSelect,
+  meId,
+  isAdmin,
+  onRename,
 }: {
   channels: ChannelSummary[]
   activeChannelId: string | null
   onSelect: (channelId: string) => void
+  meId: string | null
+  isAdmin: boolean
+  onRename: (channel: ChannelSummary) => void
 }) {
+  void meId
+  const queryClient = useQueryClient()
   const text = channels.filter((c) => c.kind === 'text')
   const voice = channels.filter((c) => c.kind === 'voice')
+
+  const remove = useMutation({
+    mutationFn: (ch: ChannelSummary) => api.del(`/api/channels/${ch.id}`),
+    onSuccess: (_d, ch) => {
+      toastSuccess('Канал удалён')
+      void queryClient.invalidateQueries({ queryKey: ['channels', ch.server_id] })
+    },
+    onError: (err) => toastError('Не удалось удалить канал', err instanceof ApiError ? err.message : undefined),
+  })
 
   const row = (c: ChannelSummary) => {
     const active = c.id === activeChannelId
     return (
-      <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
         <button data-allow-raw
           type="button"
           onClick={() => onSelect(c.id)}
@@ -47,6 +70,27 @@ export function ChannelList({
         {c.unread > 0 && c.mentions === 0 ? (
           <span style={{ fontSize: 11, color: 'var(--lc-text-dim)' }}>{c.unread > 99 ? '99+' : c.unread}</span>
         ) : null}
+        {isAdmin ? (
+          <GlassMenu>
+            <GlassMenuTrigger aria-label={`Действия для канала ${c.name}`} className="h-8 px-3 text-[13px]">
+              ⋯
+            </GlassMenuTrigger>
+            <GlassMenuContent align="end">
+              <GlassMenuItem onSelect={() => onRename(c)}>Переименовать</GlassMenuItem>
+              <GlassMenuSeparator />
+              <GlassMenuItem
+                destructive
+                onSelect={() => {
+                  if (window.confirm(`Удалить канал «${c.name}»? Сообщения в нём будут потеряны.`)) {
+                    remove.mutate(c)
+                  }
+                }}
+              >
+                Удалить канал
+              </GlassMenuItem>
+            </GlassMenuContent>
+          </GlassMenu>
+        ) : null}
       </div>
     )
   }
@@ -70,3 +114,6 @@ export function ChannelList({
     </div>
   )
 }
+
+export { deleteChannel }
+export type { MemberRole, MemberSummary }

@@ -14,7 +14,9 @@ import { MessageList } from '@/features/realtime/MessageList'
 import { Composer } from '@/features/realtime/Composer'
 import { DmPanel } from '@/features/realtime/DmPanel'
 import { SearchDialog, type SearchHit } from '@/features/realtime/SearchDialog'
-import { VoiceBar } from '@/features/voice/VoiceBar'
+import { VoiceBarInner } from '@/features/voice/VoiceBar'
+import { useVoiceRoom } from '@/features/voice/useVoiceRoom'
+import { ensureVoiceWired, useVoiceStore } from '@/state/voiceStore'
 import { AppShell } from '@/shell/AppShell'
 import type { MobileTab } from '@/shell/MobileNav'
 import { Link } from 'react-router-dom'
@@ -43,6 +45,11 @@ export function ShellPage() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [highlightMessageId, setHighlightMessageId] = useState<string | null>(null)
   const [renameTarget, setRenameTarget] = useState<ChannelSummary | null>(null)
+  // Один голосовой сеанс на страницу: mesh, roster, speaking (S5).
+  const voiceRoom = useVoiceRoom()
+  useEffect(() => {
+    ensureVoiceWired()
+  }, [])
 
   const serversQuery = useQuery<ServerSummary[]>({
     queryKey: ['servers'],
@@ -215,6 +222,14 @@ export function ShellPage() {
             meId={meId}
             isAdmin={isAdmin}
             onRename={(ch) => setRenameTarget(ch)}
+            onJoinVoice={(ch) => {
+              setActiveChannelId(ch.id)
+              setView({ kind: 'channel', channelId: ch.id })
+              setMobileTab('channels')
+              void voiceRoom.join(ch.id)
+            }}
+            voiceRosters={useVoiceStore.getState().rosters}
+            myVoiceChannelId={voiceRoom.myChannelId}
           />
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {isAdmin ? (
@@ -313,6 +328,9 @@ export function ShellPage() {
 
   const voiceChannelId =
     view.kind === 'channel' ? (channels.find((c) => c.id === view.channelId && c.kind === 'voice')?.id ?? null) : null
+  const activeVoiceChannel = voiceChannelId ? channels.find((c) => c.id === voiceChannelId) ?? null : null
+  const myVoiceChannelId = voiceRoom.myChannelId
+  const myVoiceChannel = myVoiceChannelId ? channels.find((c) => c.id === myVoiceChannelId) ?? null : null
 
   return (
     <>
@@ -330,7 +348,13 @@ export function ShellPage() {
             onOpenDm={openDmByUser}
           />
         }
-        voiceBar={<VoiceBar channelId={voiceChannelId} />}
+        voiceBar={
+          <VoiceBarInner
+            channelId={myVoiceChannelId ?? voiceChannelId}
+            channelName={(myVoiceChannel ?? activeVoiceChannel)?.name}
+            room={voiceRoom}
+          />
+        }
         mobileTab={mobileTab}
         onMobileTab={setMobileTab}
         profileLink={profileLink}

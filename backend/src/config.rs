@@ -13,6 +13,7 @@ pub struct Config {
     pub s3_access_key: Option<String>,
     pub s3_secret_key: Option<String>,
     pub turn_secret: Option<String>,
+    pub turn_ttl_secs: i64,
     pub turn_min_port: u16,
     pub turn_max_port: u16,
     pub total_quota: u32,
@@ -44,6 +45,11 @@ impl Config {
         let total_quota: u32 = env_opt("TOTAL_QUOTA")
             .and_then(|s| s.parse().ok())
             .unwrap_or((turn_max_port.saturating_sub(turn_min_port) as u32) + 1);
+        // TURN credential TTL (S5): default 3600 s; test builds override to 60.
+        let turn_ttl_secs: i64 = env_or("TURN_TTL_SECS", "3600")
+            .parse()
+            .unwrap_or(3600)
+            .clamp(1, 86400);
         Ok(Self {
             database_url,
             public_origin,
@@ -54,6 +60,7 @@ impl Config {
             s3_access_key: env_opt("S3_ACCESS_KEY"),
             s3_secret_key: env_opt("S3_SECRET_KEY"),
             turn_secret: env_opt("TURN_SECRET"),
+            turn_ttl_secs,
             turn_min_port,
             turn_max_port,
             total_quota,

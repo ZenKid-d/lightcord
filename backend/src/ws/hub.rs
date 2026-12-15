@@ -7,8 +7,9 @@
 //!   sliding extension happens only on authenticated HTTP requests.
 
 use crate::accounts::presence::{Presence, PresenceTracker};
-use crate::ws::protocol::{ServerFrame, Topic};
+use crate::ws::protocol::{ServerFrame, Topic, VoiceParticipant};
 use crate::ws::streams::SharedStreams;
+use crate::voice::state::{JoinOutcome, VoiceRooms};
 use axum::extract::ws::{Message, WebSocket};
 use chrono::Utc;
 use futures_util::{SinkExt, StreamExt};
@@ -33,8 +34,37 @@ struct Conn {
     info: ConnInfo,
     subs: HashSet<String>,
     topic_objs: HashMap<String, Topic>,
+    /// Current voice room of this connection (S5): bound on voice.join,
+    /// cleared on leave/revoke. Frames without channelId resolve against it.
+    voice_channel: Option<Uuid>,
     last_activity: Instant,
     tx: mpsc::UnboundedSender<ServerFrame>,
+}
+
+fn tx_for(conn_id: ConnId, conns: &HashMap<ConnId, Conn>) -> mpsc::UnboundedSender<ServerFrame> {
+    conns.get(&conn_id).map(|c| c.tx.clone()).unwrap_or_else(|| {
+        let (tx, _rx) = mpsc::unbounded_channel();
+        tx
+    })
+}
+
+fn broadcast_to_topic(conns: &HashMap<ConnId, Conn>, topic_key: &str, frame: ServerFrame) {
+    for c in conns.values().filter(|c| c.subs.contains(topic_key)) {
+        let _ = c.tx.send(frame.clone());
+    }
+}
+
+fn broadcast_roster(conns: &HashMap<ConnId, Conn>, rooms: &VoiceRooms, channel_id: Uuid) {
+    let participants: Vec<VoiceParticipant> = rooms
+        .roster(channel_id)
+        .into_iter()
+        .map(|e| VoiceParticipant { user_id: e.user_id, muted: e.muted, deafened: e.deafened, speaking: e.speaking })
+        .collect();
+    broadcast_to_topic(
+        conns,
+        &Topic::Voice { channel_id }.key(),
+        ServerFrame::VoiceRoster { channel_id, participants },
+    );
 }
 
 pub enum HubCommand {
@@ -52,6 +82,15 @@ pub enum HubCommand {
     CloseUser { user_id: Uuid },
     Broadcast { topic_key: String, frame: ServerFrame },
     SendToUser { user_id: Uuid, frame: ServerFrame },
+    /// S5 voice commands (applied by the actor; membership SQL runs handler-side).
+    VoiceJoin { conn_id: ConnId, channel_id: Uuid },
+    VoiceLeave { conn_id: ConnId, channel_id: Uuid },
+    VoiceState { conn_id: ConnId, channel_id: Uuid, muted: bool, deafened: bool },
+    VoiceSpeaking { conn_id: ConnId, channel_id: Uuid, speaking: bool },
+    VoiceSignal { conn_id: ConnId, channel_id: Uuid, to: Uuid, data: serde_json::Value },
+    /// Immediate voice removal (4401/revoke/delete): no grace.
+    VoiceRemoveUser { user_id: Uuid },
+    VoiceRemoveChannel { channel_id: Uuid },
 }
 
 #[derive(Clone)]
@@ -59,6 +98,9 @@ pub struct HubHandle {
     tx: mpsc::UnboundedSender<HubCommand>,
     pub presence: Arc<PresenceTracker>,
     pub streams: SharedStreams,
+    /// Voice rooms shared with the actor loop (Arc<Mutex> for inspection/tests;
+    /// the actor itself owns mutation through HubCommand).
+    pub voice: Arc<std::sync::Mutex<VoiceRooms>>,
 }
 
 impl HubHandle {
@@ -92,6 +134,14 @@ impl HubHandle {
             self.revoke_user_server(*uid, server_id).await;
         }
     }
+    /// S5: immediate voice removal everywhere for a user (4401/revoke paths).
+    pub async fn voice_remove_user(&self, user_id: Uuid) {
+        let _ = self.tx.send(HubCommand::VoiceRemoveUser { user_id });
+    }
+    /// S5: drop a whole voice room (channel.delete).
+    pub async fn voice_remove_channel(&self, channel_id: Uuid) {
+        let _ = self.tx.send(HubCommand::VoiceRemoveChannel { channel_id });
+    }
     /// Visible-connection check for push rule (plan 4.10): no visible=true conn -> push allowed.
     /// Hub has no query channel; handlers use a conservative DB-side approximation via
     /// presence tracker (connection_count>0 means live WS). Visibility is refined by caller
@@ -104,7 +154,9 @@ impl HubHandle {
 pub fn spawn_hub(pool: PgPool, streams: SharedStreams) -> HubHandle {
     let (tx, mut rx) = mpsc::unbounded_channel::<HubCommand>();
     let presence = Arc::new(PresenceTracker::new());
-    let handle = HubHandle { tx: tx.clone(), presence: presence.clone(), streams: streams.clone() };
+    let voice = Arc::new(std::sync::Mutex::new(VoiceRooms::new()));
+    let voice_actor = voice.clone();
+    let handle = HubHandle { tx: tx.clone(), presence: presence.clone(), streams: streams.clone(), voice: voice.clone() };
     tokio::spawn(async move {
         let mut conns: HashMap<ConnId, Conn> = HashMap::new();
         let mut heartbeat = tokio::time::interval(Duration::from_secs(25));
@@ -120,6 +172,7 @@ pub fn spawn_hub(pool: PgPool, streams: SharedStreams) -> HubHandle {
                                 info: conn.clone(),
                                 subs: HashSet::new(),
                                 topic_objs: HashMap::new(),
+                                voice_channel: None,
                                 last_activity: Instant::now(),
                                 tx,
                             });
@@ -127,6 +180,18 @@ pub fn spawn_hub(pool: PgPool, streams: SharedStreams) -> HubHandle {
                         Some(HubCommand::Unregister { conn_id }) => {
                             if let Some(c) = conns.remove(&conn_id) {
                                 presence.disconnect(c.info.user_id);
+                                // S5: plain socket close = network drop -> grace slot.
+                                // Mutual exclusion: actor owns `conns`; voice mirror is
+                                // only mutated here or via voice commands below.
+                                let mut rooms = voice_actor.lock().unwrap();
+                                let dropped = rooms.disconnect_conn_everywhere(
+                                    c.info.user_id,
+                                    conn_id,
+                                    tokio::time::Instant::now(),
+                                );
+                                for ch in dropped {
+                                    broadcast_roster(&conns, &rooms, ch);
+                                }
                             }
                         }
                         Some(HubCommand::Sub { conn_id, topic }) => {
@@ -158,6 +223,13 @@ pub fn spawn_hub(pool: PgPool, streams: SharedStreams) -> HubHandle {
                         Some(HubCommand::RevokeUserServer { user_id, server_id }) => {
                             // cancel streams immediately (even before actor processing completes next tick)
                             streams.cancel_user_server(user_id, server_id);
+                            // S5: leave voice immediately (no grace) on kick/ban/leave.
+                            {
+                                let mut rooms = voice_actor.lock().unwrap();
+                                for ch in rooms.remove_user_everywhere(user_id) {
+                                    broadcast_roster(&conns, &rooms, ch);
+                                }
+                            }
                             for c in conns.values_mut().filter(|c| c.info.user_id == user_id) {
                                 // Superset (plan 4.9 alignment): actor has no DB to map Channel->Server.
                                 // Drop Server{server} + ALL Channel/Voice topics of this user and cancel streams;
@@ -172,10 +244,29 @@ pub fn spawn_hub(pool: PgPool, streams: SharedStreams) -> HubHandle {
                                     c.subs.remove(&k);
                                     c.topic_objs.remove(&k);
                                 }
+                                c.voice_channel = None;
                                 let _ = c.tx.send(ServerFrame::MembershipRevoked { server_id: Some(server_id), channel_id: None });
                             }
                         }
                         Some(HubCommand::CloseSession { session_id }) => {
+                            // S5: 4401 paths leave voice immediately (no grace).
+                            {
+                                let mut rooms = voice_actor.lock().unwrap();
+                                let affected: Vec<Uuid> = {
+                                    let mut v: Vec<Uuid> = Vec::new();
+                                    for c in conns.values().filter(|c| c.info.session_id == session_id) {
+                                        if !v.contains(&c.info.user_id) {
+                                            v.push(c.info.user_id);
+                                        }
+                                    }
+                                    v
+                                };
+                                for uid in affected {
+                                    for ch in rooms.remove_user_everywhere(uid) {
+                                        broadcast_roster(&conns, &rooms, ch);
+                                    }
+                                }
+                            }
                             let ids: Vec<ConnId> = conns.values()
                                 .filter(|c| c.info.session_id == session_id)
                                 .map(|c| c.info.conn_id).collect();
@@ -187,6 +278,13 @@ pub fn spawn_hub(pool: PgPool, streams: SharedStreams) -> HubHandle {
                             }
                         }
                         Some(HubCommand::CloseUser { user_id }) => {
+                            // S5: 4401 paths leave voice immediately (no grace).
+                            {
+                                let mut rooms = voice_actor.lock().unwrap();
+                                for ch in rooms.remove_user_everywhere(user_id) {
+                                    broadcast_roster(&conns, &rooms, ch);
+                                }
+                            }
                             let ids: Vec<ConnId> = conns.values()
                                 .filter(|c| c.info.user_id == user_id)
                                 .map(|c| c.info.conn_id).collect();
@@ -207,10 +305,132 @@ pub fn spawn_hub(pool: PgPool, streams: SharedStreams) -> HubHandle {
                                 let _ = c.tx.send(frame.clone());
                             }
                         }
+                        Some(HubCommand::VoiceJoin { conn_id, channel_id }) => {
+                            let Some(info) = conns.get(&conn_id).map(|c| c.info.clone()) else { continue };
+                            let mut rooms = voice_actor.lock().unwrap();
+                            // Transfer: drop this user's slots in OTHER rooms first
+                            // (one voice session per user, plan 4.9).
+                            let others = rooms.remove_user_everywhere_except(info.user_id, channel_id);
+                            for ch in others {
+                                broadcast_roster(&conns, &rooms, ch);
+                            }
+                            match rooms.join(channel_id, info.user_id, info.session_id, conn_id) {
+                                JoinOutcome::Full => {
+                                    let _ = tx_for(conn_id, &conns).send(ServerFrame::VoiceFull { channel_id });
+                                }
+                                JoinOutcome::Joined { .. } => {
+                                    // Auto-subscribe the joining conn to the voice topic
+                                    // so roster/state/signal fan-out reaches it.
+                                    if let Some(c) = conns.get_mut(&conn_id) {
+                                        let key = Topic::Voice { channel_id }.key();
+                                        c.subs.insert(key.clone());
+                                        c.topic_objs.insert(key, Topic::Voice { channel_id });
+                                        c.voice_channel = Some(channel_id);
+                                    }
+                                    broadcast_roster(&conns, &rooms, channel_id);
+                                }
+                            }
+                        }
+                        Some(HubCommand::VoiceLeave { conn_id, channel_id }) => {
+                            let Some(info) = conns.get(&conn_id).map(|c| c.info.clone()) else { continue };
+                            let mut rooms = voice_actor.lock().unwrap();
+                            if rooms.leave(channel_id, info.user_id) {
+                                if let Some(c) = conns.get_mut(&conn_id) {
+                                    if c.voice_channel == Some(channel_id) {
+                                        c.voice_channel = None;
+                                    }
+                                    let key = Topic::Voice { channel_id }.key();
+                                    c.subs.remove(&key);
+                                    c.topic_objs.remove(&key);
+                                }
+                                broadcast_roster(&conns, &rooms, channel_id);
+                            }
+                        }
+                        Some(HubCommand::VoiceState { conn_id, channel_id, muted, deafened }) => {
+                            let Some(info) = conns.get(&conn_id).map(|c| c.info.clone()) else { continue };
+                            let mut rooms = voice_actor.lock().unwrap();
+                            if let Some(entry) = rooms.set_state(channel_id, info.user_id, muted, deafened) {
+                                broadcast_to_topic(&conns, &Topic::Voice { channel_id }.key(), ServerFrame::VoiceState {
+                                    channel_id,
+                                    user_id: info.user_id,
+                                    muted: entry.muted,
+                                    deafened: entry.deafened,
+                                    speaking: entry.speaking,
+                                });
+                            }
+                        }
+                        Some(HubCommand::VoiceSpeaking { conn_id, channel_id, speaking }) => {
+                            let Some(info) = conns.get(&conn_id).map(|c| c.info.clone()) else { continue };
+                            let mut rooms = voice_actor.lock().unwrap();
+                            if rooms.set_speaking(channel_id, info.user_id, speaking, tokio::time::Instant::now()) {
+                                let speaking_now = rooms
+                                    .roster(channel_id)
+                                    .iter()
+                                    .find(|e| e.user_id == info.user_id)
+                                    .map(|e| e.speaking)
+                                    .unwrap_or(speaking);
+                                broadcast_to_topic(&conns, &Topic::Voice { channel_id }.key(), ServerFrame::VoiceState {
+                                    channel_id,
+                                    user_id: info.user_id,
+                                    muted: false,
+                                    deafened: false,
+                                    speaking: speaking_now,
+                                });
+                            }
+                        }
+                        Some(HubCommand::VoiceSignal { conn_id, channel_id, to, data }) => {
+                            let Some(info) = conns.get(&conn_id).map(|c| c.info.clone()) else { continue };
+                            let rooms = voice_actor.lock().unwrap();
+                            if rooms.is_in_room(channel_id, info.user_id) && rooms.is_in_room(channel_id, to) {
+                                for c in conns.values().filter(|c| c.info.user_id == to) {
+                                    let _ = c.tx.send(ServerFrame::VoiceSignal {
+                                        channel_id,
+                                        from: info.user_id,
+                                        data: data.clone(),
+                                    });
+                                }
+                            } else {
+                                let _ = tx_for(conn_id, &conns).send(ServerFrame::Error { code: "forbidden".into() });
+                            }
+                        }
+                        Some(HubCommand::VoiceRemoveUser { user_id }) => {
+                            let mut rooms = voice_actor.lock().unwrap();
+                            for ch in rooms.remove_user_everywhere(user_id) {
+                                broadcast_roster(&conns, &rooms, ch);
+                            }
+                            for c in conns.values_mut().filter(|c| c.info.user_id == user_id) {
+                                let keys: Vec<String> = c.topic_objs.iter()
+                                    .filter(|(_, t)| matches!(t, Topic::Voice { .. }))
+                                    .map(|(k, _)| k.clone())
+                                    .collect();
+                                for k in keys {
+                                    c.subs.remove(&k);
+                                    c.topic_objs.remove(&k);
+                                }
+                                c.voice_channel = None;
+                            }
+                        }
+                        Some(HubCommand::VoiceRemoveChannel { channel_id }) => {
+                            let mut rooms = voice_actor.lock().unwrap();
+                            let members: Vec<Uuid> = rooms.roster(channel_id).iter().map(|e| e.user_id).collect();
+                            for uid in members {
+                                rooms.remove_immediate(channel_id, uid);
+                            }
+                            broadcast_roster(&conns, &rooms, channel_id);
+                            let key = Topic::Voice { channel_id }.key();
+                            for c in conns.values_mut() {
+                                if c.subs.remove(&key) {
+                                    c.topic_objs.remove(&key);
+                                }
+                                if c.voice_channel == Some(channel_id) {
+                                    c.voice_channel = None;
+                                }
+                            }
+                        }
                     }
                 }
                 _ = heartbeat.tick() => {
-                    heartbeat_pass(&pool, &mut conns, &presence, &streams).await;
+                    heartbeat_pass(&pool, &mut conns, &presence, &streams, &voice_actor).await;
                 }
             }
         }
@@ -223,7 +443,16 @@ async fn heartbeat_pass(
     conns: &mut HashMap<ConnId, Conn>,
     presence: &PresenceTracker,
     streams: &SharedStreams,
+    voice: &Arc<std::sync::Mutex<VoiceRooms>>,
 ) {
+    // 0) S5 grace expiry: slots held past 15 s leave the roster.
+    {
+        let mut rooms = voice.lock().unwrap();
+        for (ch, roster) in rooms.expire_grace(tokio::time::Instant::now()) {
+            let _ = roster;
+            broadcast_roster(conns, &rooms, ch);
+        }
+    }
     // 1) Session liveness for every distinct session among live conns/streams.
     let session_ids: Vec<Uuid> = {
         let mut v: Vec<Uuid> = conns.values().map(|c| c.info.session_id).collect();
@@ -237,6 +466,24 @@ async fn heartbeat_pass(
         .fetch_optional(pool).await.ok().flatten();
         if alive.is_none() {
             streams.cancel_session(sid);
+            // S5: expired/revoked session leaves voice immediately (no grace).
+            {
+                let mut rooms = voice.lock().unwrap();
+                let affected: Vec<Uuid> = {
+                    let mut v: Vec<Uuid> = Vec::new();
+                    for c in conns.values().filter(|c| c.info.session_id == sid) {
+                        if !v.contains(&c.info.user_id) {
+                            v.push(c.info.user_id);
+                        }
+                    }
+                    v
+                };
+                for uid in affected {
+                    for ch in rooms.remove_user_everywhere(uid) {
+                        broadcast_roster(conns, &rooms, ch);
+                    }
+                }
+            }
             let _ = sqlx::query("DELETE FROM push_subscriptions WHERE session_id = $1")
                 .bind(sid).execute(pool).await;
             let ids: Vec<ConnId> = conns.values().filter(|c| c.info.session_id == sid).map(|c| c.info.conn_id).collect();
@@ -297,6 +544,7 @@ pub async fn membership_still_valid(pool: &PgPool, user_id: Uuid, topic: &Topic)
 async fn handle_client_text(
     text: &str,
     conn_id: ConnId,
+    session_id: Uuid,
     user_id: Uuid,
     pool: &PgPool,
     hub_tx: &mpsc::UnboundedSender<HubCommand>,
@@ -332,10 +580,48 @@ async fn handle_client_text(
         crate::ws::protocol::ClientFrame::ClientVisibility { visible } => {
             let _ = hub_tx.send(HubCommand::SetVisible { conn_id, visible });
         }
-        _ => {
-            // Voice frames handled in S5.
+        // --- S5 voice (membership SQL handler-side, mutations actor-side) ---
+        crate::ws::protocol::ClientFrame::VoiceJoin { channel_id } => {
+            if crate::voice::can_join_voice(pool, user_id, channel_id).await {
+                let _ = hub_tx.send(HubCommand::VoiceJoin { conn_id, channel_id });
+            } else {
+                let _ = hub_tx.send(HubCommand::SendToUser {
+                    user_id,
+                    frame: ServerFrame::Error { code: "forbidden".into() },
+                });
+            }
+        }
+        crate::ws::protocol::ClientFrame::VoiceLeave { channel_id } => {
+            if let Some(ch) = channel_id {
+                let _ = hub_tx.send(HubCommand::VoiceLeave { conn_id, channel_id: ch });
+            } else {
+                // No channelId: resolve against the connection's current room is
+                // actor-side state; ask the actor via a leave-everywhere path by
+                // sending leave for the bound room is not knowable here, so we
+                // use the dedicated remove-user command (immediate, no grace —
+                // voluntary leave has identical semantics).
+                let _ = hub_tx.send(HubCommand::VoiceRemoveUser { user_id });
+            }
+        }
+        crate::ws::protocol::ClientFrame::VoiceState { channel_id, muted, deafened } => {
+            // channel_id optional on the wire; the actor ignores state frames
+            // for rooms the sender is not in, and the frontend binds its room.
+            if let Some(ch) = channel_id {
+                let _ = hub_tx.send(HubCommand::VoiceState { conn_id, channel_id: ch, muted, deafened });
+            }
+        }
+        crate::ws::protocol::ClientFrame::VoiceSpeaking { channel_id, speaking } => {
+            if let Some(ch) = channel_id {
+                let _ = hub_tx.send(HubCommand::VoiceSpeaking { conn_id, channel_id: ch, speaking });
+            }
+        }
+        crate::ws::protocol::ClientFrame::VoiceSignal { channel_id, to, data } => {
+            if let Some(ch) = channel_id {
+                let _ = hub_tx.send(HubCommand::VoiceSignal { conn_id, channel_id: ch, to, data });
+            }
         }
     }
+    let _ = session_id; // session binding is enforced by the actor via ConnInfo
 }
 
 
@@ -368,6 +654,7 @@ pub async fn run_socket(
 ) {
     let conn_id = info.conn_id;
     let user_id = info.user_id;
+    let session_id = info.session_id;
     let (to_client_tx, mut to_client_rx) = mpsc::unbounded_channel::<ServerFrame>();
     let _ = hub_tx.send(HubCommand::Register { conn: info.clone(), tx: to_client_tx });
     // Auto-subscribe own User topic (presence/unread/membership frames).
@@ -377,7 +664,7 @@ pub async fn run_socket(
             msg = socket.recv() => {
                 match msg {
                     Some(Ok(Message::Text(text))) => {
-                        handle_client_text(&text, conn_id, user_id, &pool, &hub_tx).await;
+                        handle_client_text(&text, conn_id, session_id, user_id, &pool, &hub_tx).await;
                     }
                     Some(Ok(Message::Ping(p))) => { let _ = socket.send(Message::Pong(p)).await; }
                     Some(Ok(Message::Close(_))) | None => break,

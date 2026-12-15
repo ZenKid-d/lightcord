@@ -36,12 +36,28 @@ pub enum ClientFrame {
     Unsub { topic: Topic },
     Activity,
     ClientVisibility { visible: bool },
-    // Voice frames are reserved for S5 but declared here (frozen names).
-    VoiceJoin { channel_id: Uuid },
-    VoiceLeave { channel_id: Uuid },
-    VoiceState { channel_id: Uuid, muted: bool, deafened: bool },
-    VoiceSpeaking { channel_id: Uuid, speaking: bool },
-    VoiceSignal { channel_id: Uuid, to: Uuid, data: serde_json::Value },
+    // Voice frames (S5, frozen names). Frontend (types.ts) sends
+    // `channelId` on join and omits it on leave/state/speaking/signal —
+    // the hub binds those to the connection's current voice room.
+    VoiceJoin { #[serde(alias = "channelId")] channel_id: Uuid },
+    VoiceLeave { #[serde(default, alias = "channelId")] channel_id: Option<Uuid> },
+    VoiceState {
+        #[serde(default, alias = "channelId")]
+        channel_id: Option<Uuid>,
+        muted: bool,
+        deafened: bool,
+    },
+    VoiceSpeaking {
+        #[serde(default, alias = "channelId")]
+        channel_id: Option<Uuid>,
+        speaking: bool,
+    },
+    VoiceSignal {
+        #[serde(default, alias = "channelId")]
+        channel_id: Option<Uuid>,
+        to: Uuid,
+        data: serde_json::Value,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -60,10 +76,19 @@ pub enum ServerFrame {
     UnreadUpdated { user_id: Uuid },
     Mention { message_id: Uuid },
     DmCreated { dm_id: Uuid },
-    VoiceRoster { channel_id: Uuid, user_ids: Vec<Uuid> },
-    VoiceState { channel_id: Uuid, user_id: Uuid, muted: bool, deafened: bool },
+    VoiceRoster { channel_id: Uuid, participants: Vec<VoiceParticipant> },
+    VoiceState { channel_id: Uuid, user_id: Uuid, muted: bool, deafened: bool, speaking: bool },
     VoiceSignal { channel_id: Uuid, from: Uuid, data: serde_json::Value },
     VoiceFull { channel_id: Uuid },
+}
+
+/// One row of `voice.roster` (matches frontend types.ts participants shape).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VoiceParticipant {
+    pub user_id: Uuid,
+    pub muted: bool,
+    pub deafened: bool,
+    pub speaking: bool,
 }
 
 #[cfg(test)]

@@ -117,6 +117,8 @@ pub fn build_router() -> Router<AppState> {
         .route("/api/me/notification-settings", get(crate::push::get_settings).put(crate::push::put_settings))
         .route("/api/me/unread", get(my_unread))
         .route("/api/read-states", post(mark_read))
+        // S5 voice
+        .route("/api/voice/ice-config", get(crate::voice::ice::ice_config))
         .route("/ws", get(crate::ws::hub::ws_upgrade))
         .layer(axum::middleware::from_fn(origin_guard_same_origin))
 }

@@ -1,65 +1,170 @@
-import { useEffect, useState } from 'react'
-import { onWsFrame } from '@/api/ws'
-import { GlassButton } from '@/ui'
+import { useEffect, useMemo, useRef } from 'react'
+import { GlassBadge, GlassButton, GlassCard, Switch } from '@/ui'
+import { useSessionStore } from '@/state/sessionStore'
+import { useVoiceStore } from '@/state/voiceStore'
+import { useVoiceRoom, type VoiceRoomHandle } from './useVoiceRoom'
 
-// VoiceBar — скелет голосовой панели (S5): roster, mute/deafen, индикатор говорящего.
-// Полная логика (usePeerMesh, ICE restart, grace) — этап S5; здесь — UI-контракт.
+// VoiceBar (S5): плитки участников, говорящий ободок, mute/deafen, баннер TURN.
+// На мобильном панель — в обычном потоке над MobileNav (AppShell рендерит voiceBar под чатом).
 
-interface Participant {
-  user_id: string
-  muted: boolean
-  deafened: boolean
-  speaking: boolean
+function initials(name: string): string {
+  return name.slice(0, 2).toUpperCase()
 }
 
-export function VoiceBar({ channelId }: { channelId: string | null }) {
-  const [participants, setParticipants] = useState<Participant[]>([])
-  const [muted, setMuted] = useState(false)
-  const [deafened, setDeafened] = useState(false)
+/** Внутренняя панель на готовом сеансе (один useVoiceRoom на ShellPage). */
+export function VoiceBarInner({ channelId, channelName, room }: { channelId: string | null; channelName?: string; room: VoiceRoomHandle }) {
+  const me = useSessionStore((s) => s.me)
+  const meId = me?.id ?? null
+  const rosters = useVoiceStore((s) => s.rosters)
+  const speakingSet = useVoiceStore((s) => s.speaking)
+  const deafened = room.deafened
+  const audioRefs = useRef(new Map<string, HTMLAudioElement>())
 
+  const participants = (channelId ? rosters[channelId] : undefined) ?? []
+  const inThis = room.myChannelId === channelId && channelId !== null
+
+  // Удалённые стримы → скрытые <audio>. Deafen глушит все.
   useEffect(() => {
-    const off = onWsFrame((frame) => {
-      if (frame.type === 'voice.roster' && frame.channel_id === channelId) {
-        setParticipants(frame.participants)
-      }
-      if (frame.type === 'voice.state' && frame.channel_id === channelId) {
-        setParticipants((prev) =>
-          prev.map((p) =>
-            p.user_id === frame.user_id ? { ...p, muted: frame.muted, deafened: frame.deafened, speaking: frame.speaking } : p,
-          ),
-        )
-      }
-    })
-    return off
-  }, [channelId])
+    for (const [uid, stream] of room.remoteStreams) {
+      const el = audioRefs.current.get(uid)
+      if (el && el.srcObject !== stream) el.srcObject = stream
+    }
+  })
+
+  const tiles = useMemo(() => participants, [participants])
 
   if (!channelId) return null
+
+  const failed = room.status === 'failed'
+  const joining = room.status === 'joining'
 
   return (
     <div
       aria-label="Голосовой канал"
       style={{
         display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: '8px 12px',
-        borderRadius: 14,
+        flexDirection: 'column',
+        gap: 8,
+        padding: '10px 12px',
+        borderRadius: 16,
         background: 'var(--lc-panel)',
         border: '1px solid var(--lc-border)',
-        flexWrap: 'wrap',
       }}
     >
-      <span style={{ fontSize: 13, color: 'var(--lc-text-dim)' }}>
-        В голосе: {participants.length}/6
-        {participants.some((p) => p.speaking) ? ' · кто-то говорит' : ''}
-      </span>
-      <GlassButton size="sm" aria-pressed={muted} onClick={() => setMuted((v) => !v)}>
-        {muted ? 'Включить микрофон' : 'Выключить микрофон'}
-      </GlassButton>
-      <GlassButton size="sm" aria-pressed={deafened} onClick={() => setDeafened((v) => !v)}>
-        {deafened ? 'Включить звук' : 'Заглушить всё'}
-      </GlassButton>
-      <span style={{ fontSize: 12, color: 'var(--lc-text-dim)' }}>Голос подключается на этапе S5</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <strong style={{ fontSize: 13 }}>
+          {channelName ? `♪ ${channelName}` : 'Голосовой канал'}
+        </strong>
+        <GlassBadge>{`${participants.length}/6`}</GlassBadge>
+        {!inThis ? (
+          <GlassButton size="sm" onClick={() => void room.join(channelId)} disabled={joining}>
+            {joining ? 'Подключение…' : 'Присоединиться'}
+          </GlassButton>
+        ) : (
+          <>
+            <GlassButton size="sm" onClick={room.leave} aria-label="Покинуть голосовой канал">
+              Выйти
+            </GlassButton>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+              <Switch
+                checked={!room.muted}
+                onChange={(on) => room.setMuted(!on)}
+                label="Микрофон"
+                aria-label={room.muted ? 'Включить микрофон' : 'Выключить микрофон'}
+              />
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+              <Switch
+                checked={!deafened}
+                onChange={(on) => room.setDeafened(!on)}
+                label="Звук"
+                aria-label={deafened ? 'Включить звук' : 'Заглушить всё'}
+              />
+            </span>
+          </>
+        )}
+      </div>
+
+      {failed ? (
+        <div style={{ fontSize: 13, color: 'var(--lc-danger)' }} role="alert">
+          Не удалось установить соединение. Проверьте TURN
+          {!inThis ? (
+            <GlassButton size="sm" onClick={() => void room.join(channelId)} style={{ marginLeft: 8 }}>
+              Повторить
+            </GlassButton>
+          ) : null}
+        </div>
+      ) : null}
+
+      {tiles.length > 0 ? (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {tiles.map((p) => {
+            const isMe = p.user_id === meId
+            const speaking = speakingSet.has(p.user_id) || p.speaking
+            return (
+              <GlassCard
+                key={p.user_id}
+                className="w-36 p-3"
+                style={
+                  speaking
+                    ? { boxShadow: '0 0 0 2px var(--lc-accent), 0 16.5px 36px rgba(0,0,0,0.08)' }
+                    : undefined
+                }
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span
+                    aria-hidden
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 999,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: speaking ? 'var(--lc-accent)' : 'var(--lc-panel-strong)',
+                      color: '#fff',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {initials(isMe ? (me?.nickname ?? '?') : p.user_id.slice(0, 2))}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {isMe ? `${me?.nickname ?? 'Вы'} (вы)` : p.user_id.slice(0, 8)}
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--lc-text-dim)' }}>
+                      {p.deafened ? 'Заглушён' : p.muted ? 'Микрофон выкл' : speaking ? 'Говорит' : 'В канале'}
+                    </div>
+                  </div>
+                </div>
+              </GlassCard>
+            )
+          })}
+        </div>
+      ) : null}
+
+      {/* Скрытые аудио-элементы удалённых стримов */}
+      {[...room.remoteStreams.entries()].map(([uid]) => (
+        <audio
+          key={uid}
+          ref={(el) => {
+            if (el) audioRefs.current.set(uid, el)
+            else audioRefs.current.delete(uid)
+          }}
+          autoPlay
+          playsInline
+          muted={deafened || (rosters[channelId]?.find((p) => p.user_id === uid)?.deafened ?? false)}
+          style={{ display: 'none' }}
+        />
+      ))}
     </div>
   )
+}
+
+/** Совместимый враппер: свой сеанс для переданного канала (прежний контракт ShellPage). */
+export function VoiceBar({ channelId, channelName }: { channelId: string | null; channelName?: string }) {
+  const room = useVoiceRoom()
+  return <VoiceBarInner channelId={channelId} channelName={channelName} room={room} />
 }

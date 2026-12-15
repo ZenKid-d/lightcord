@@ -15,6 +15,9 @@ export function ChannelList({
   meId,
   isAdmin,
   onRename,
+  onJoinVoice,
+  voiceRosters,
+  myVoiceChannelId,
 }: {
   channels: ChannelSummary[]
   activeChannelId: string | null
@@ -22,6 +25,9 @@ export function ChannelList({
   meId: string | null
   isAdmin: boolean
   onRename: (channel: ChannelSummary) => void
+  onJoinVoice?: (channel: ChannelSummary) => void
+  voiceRosters?: Record<string, { user_id: string }[]>
+  myVoiceChannelId?: string | null
 }) {
   void meId
   const queryClient = useQueryClient()
@@ -39,11 +45,13 @@ export function ChannelList({
 
   const row = (c: ChannelSummary) => {
     const active = c.id === activeChannelId
+    const inVoice = c.kind === 'voice' && myVoiceChannelId === c.id
+    const occupants = c.kind === 'voice' ? (voiceRosters?.[c.id]?.length ?? 0) : 0
     return (
       <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
         <button data-allow-raw
           type="button"
-          onClick={() => onSelect(c.id)}
+          onClick={() => (c.kind === 'voice' && onJoinVoice ? onJoinVoice(c) : onSelect(c.id))}
           aria-current={active ? 'true' : undefined}
           style={{
             flex: 1,
@@ -65,6 +73,10 @@ export function ChannelList({
             {c.kind === 'voice' ? '♪' : '#'}
           </span>
           {c.name}
+          {inVoice ? <span style={{ marginLeft: 6, color: 'var(--lc-accent)', fontSize: 11 }}>в канале</span> : null}
+          {c.kind === 'voice' && occupants > 0 ? (
+            <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--lc-text-dim)' }}>{occupants}/6</span>
+          ) : null}
         </button>
         {c.mentions > 0 ? <GlassBadge>{c.mentions > 99 ? '99+' : String(c.mentions)}</GlassBadge> : null}
         {c.unread > 0 && c.mentions === 0 ? (

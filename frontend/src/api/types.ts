@@ -112,10 +112,10 @@ export type WsClientFrame =
   | { type: 'activity' }
   | { type: 'client.visibility'; visible: boolean }
   | { type: 'voice.join'; channelId: string }
-  | { type: 'voice.leave' }
-  | { type: 'voice.state'; muted: boolean; deafened: boolean }
-  | { type: 'voice.speaking'; speaking: boolean }
-  | { type: 'voice.signal'; to: string; data: unknown }
+  | { type: 'voice.leave'; channel_id?: string }
+  | { type: 'voice.state'; muted: boolean; deafened: boolean; channel_id?: string }
+  | { type: 'voice.speaking'; speaking: boolean; channel_id?: string }
+  | { type: 'voice.signal'; to: string; data: unknown; channel_id?: string }
 
 export type WsServerFrame =
   | { type: 'presence.updated'; user_id: string; presence: PresenceStatus }
@@ -129,7 +129,7 @@ export type WsServerFrame =
   | { type: 'reaction.updated'; message_id: string; emoji: string; count: number }
   | { type: 'mention'; message: MessageSummary }
   | { type: 'dm.created'; thread_id: string }
-  | { type: 'voice.roster'; channel_id: string; participants: { user_id: string; muted: boolean; deafened: boolean; speaking: boolean }[] }
+  | { type: 'voice.roster'; channel_id: string; participants: { user_id: string; muted: boolean; deafened: boolean; speaking: boolean }[]; user_ids?: string[] }
   | { type: 'voice.state'; channel_id: string; user_id: string; muted: boolean; deafened: boolean; speaking: boolean }
   | { type: 'voice.signal'; from: string; data: unknown }
   | { type: 'voice.full'; channel_id: string }

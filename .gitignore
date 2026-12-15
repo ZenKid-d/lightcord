@@ -1,0 +1,8 @@
+/target
+.env
+node_modules/
+dist/
+.omc/
+*.log
+target/
+backend/target/

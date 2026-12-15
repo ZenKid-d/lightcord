@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${PG_USER:-lightcord}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?PG_PASSWORD required}
+      POSTGRES_DB: ${PG_DB:-lightcord}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # port intentionally NOT published (SSH-only access via VM)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-lightcord} -d ${PG_DB:-lightcord}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgres://${PG_USER:-lightcord}:${PG_PASSWORD}@postgres:5432/${PG_DB:-lightcord}
+      LIGHTCORD_BIND: 0.0.0.0:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - lightcord_state:/var/lib/lightcord
+    # port intentionally NOT published; Caddy is the only public entry
+
+  caddy:
+    build:
+      context: .
+      dockerfile: deploy/caddy/Dockerfile
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN required}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+  coturn:
+    image: coturn/coturn:latest
+    network_mode: host
+    volumes:
+      - ./deploy/coturn/turnserver.conf:/etc/turnserver.conf:ro
+    command: ["-c", "/etc/turnserver.conf"]
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+  lightcord_state:

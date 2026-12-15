@@ -1,0 +1,56 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+}
+
+/* LightCord — тёмная тема по умолчанию. Фон — глубокий сине-серый градиент:
+   стекло Liquid Glass читает ближайший непрозрачный фон, поэтому на нём
+   стеклянные контролы выглядят как задумано библиотекой. */
+:root {
+  color-scheme: dark;
+  --lc-bg-0: #0b0e16;
+  --lc-bg-1: #121828;
+  --lc-bg-2: #1a2338;
+  --lc-panel: rgba(255, 255, 255, 0.045);
+  --lc-panel-strong: rgba(255, 255, 255, 0.08);
+  --lc-border: rgba(255, 255, 255, 0.09);
+  --lc-text: #eef1f8;
+  --lc-text-dim: #a7b0c4;
+  --lc-accent: #5ea2ff;
+  --lc-danger: #ff7a7a;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--lc-text);
+  background:
+    radial-gradient(1100px 700px at 15% -10%, rgba(94, 162, 255, 0.22), transparent 60%),
+    radial-gradient(900px 600px at 110% 110%, rgba(167, 139, 250, 0.18), transparent 55%),
+    linear-gradient(160deg, var(--lc-bg-2), var(--lc-bg-1) 45%, var(--lc-bg-0));
+  background-attachment: fixed;
+}
+
+/* Тонкие скроллбары под тёмную стеклянную тему */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+}

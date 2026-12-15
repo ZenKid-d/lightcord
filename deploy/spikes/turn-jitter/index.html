@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LightCord spike H — TURN jitter test page (not product code)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem; background: #111; color: #eee; }
+  code, pre { background: #1c1c1c; padding: .2rem .4rem; border-radius: 4px; }
+  button { margin: .25rem; padding: .5rem 1rem; }
+  #log { white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Spike H — TURN jitter under file-transfer load</h1>
+<p>
+  Тестовая страница (не продуктовый код). Два <code>RTCPeerConnection</code> с
+  <code>iceTransportPolicy: 'relay'</code> через coturn. Выдача креденшелов —
+  <code>GET /api/voice/ice-config</code> (HMAC-SHA1, username
+  <code>&lt;expiry&gt;:&lt;user_id&gt;</code>). Параллельно гоняются
+  5 загрузок и 5 скачиваний по 50 МиБ через прокси — см. задачу S4 «спайк H» в плане.
+</p>
+<p>
+  Запуск: открыть эту страницу с того же origin, что и приложение
+  (<code>ice-config</code> требует сессию), нажать «Старт», выполнить загрузки
+  на вкладке приложения, смотретьBaseline → нагрузка.
+</p>
+<div>
+  <label>ice-config URL: <input id="iceUrl" value="/api/voice/ice-config" size="40" /></label><br />
+  <button id="start">Старт (2 relay-пирa + сэмплинг jitter)</button>
+  <button id="stop" disabled>Стоп</button>
+</div>
+<pre id="log"></pre>
+<script>
+  const logEl = document.getElementById('log');
+  const log = (m) => { logEl.textContent += m + '\n'; console.log(m); };
+  let pcA, pcB, timer = null, samples = [];
+
+  async function fetchIce(url) {
+    const r = await fetch(url, { credentials: 'include' });
+    if (!r.ok) throw new Error('ice-config ' + r.status);
+    const j = await r.json();
+    // Ожидаемый формат плана: { iceServers: [...] } (STUN + TURN udp/tcp).
+    return j.iceServers || j;
+  }
+
+  async function sampleJitter(pc) {
+    const stats = await pc.getStats();
+    let row = {};
+    stats.forEach((s) => {
+      if (s.type === 'inbound-rtp' && s.kind === 'audio') {
+        row.jitter = s.jitter;
+        row.packetsLost = s.packetsLost;
+        row.packetsReceived = s.packetsReceived;
+      }
+      if (s.type === 'candidate-pair' && s.state === 'succeeded') {
+        row.pairState = s.state;
+      }
+    });
+    return row;
+  }
+
+  document.getElementById('start').addEventListener('click', async () => {
+    const url = document.getElementById('iceUrl').value;
+    try {
+      const iceServers = await fetchIce(url);
+      log('iceServers: ' + JSON.stringify(iceServers));
+      const conf = { iceServers, iceTransportPolicy: 'relay' };
+      pcA = new RTCPeerConnection(conf);
+      pcB = new RTCPeerConnection(conf);
+      // локальный аудио-поток (fake/реальный микрофон не обязателен для jitter-пирa;
+      // берём пустой MediaStreamDestination, если getUserMedia недоступен)
+      const dest = new AudioContext().createMediaStreamDestination();
+      dest.stream.getAudioTracks().forEach((t) => pcA.addTrack(t, dest.stream));
+      pcA.onicecandidate = (e) => e.candidate && pcB.addIceCandidate(e.candidate).catch(() => {});
+      pcB.onicecandidate = (e) => e.candidate && pcA.addIceCandidate(e.candidate).catch(() => {});
+      pcB.ontrack = () => log('B получил трек');
+      const offer = await pcA.createOffer();
+      await pcA.setLocalDescription(offer);
+      await pcB.setRemoteDescription(pcA.localDescription);
+      const answer = await pcB.createAnswer();
+      await pcB.setLocalDescription(answer);
+      await pcA.setRemoteDescription(pcB.localDescription);
+      log('signalling done; сэмплинг каждые 5 с (baseline 30 с → нагрузка 60 с)');
+      document.getElementById('stop').disabled = false;
+      timer = setInterval(async () => {
+        const t = Date.now();
+        const row = await sampleJitter(pcB);
+        samples.push({ t, ...row });
+        log(new Date(t).toISOString() + ' jitter=' + row.jitter + ' lost=' + row.packetsLost + ' recv=' + row.packetsReceived);
+      }, 5000);
+    } catch (e) {
+      log('ERROR: ' + e.message);
+    }
+  });
+
+  document.getElementById('stop').addEventListener('click', () => {
+    clearInterval(timer);
+    timer = null;
+    pcA?.close(); pcB?.close();
+    const js = samples.map((s) => s.jitter).filter((v) => typeof v === 'number').sort((a, b) => a - b);
+    if (js.length) {
+      const p95 = js[Math.floor(js.length * 0.95)];
+      log(`ИТОГО выборок=${js.length} p95 jitter=${p95?.toFixed(4)}s`);
+    }
+    log('Скопируйте лог в README (раздел «Нагрузка», спайк H).');
+    document.getElementById('stop').disabled = true;
+  });
+</script>
+</body>
+</html>

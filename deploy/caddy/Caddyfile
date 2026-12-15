@@ -1,0 +1,58 @@
+{$DOMAIN} {
+	encode zstd gzip
+	request_body /api/* {
+		max_size 55MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "default-src 'self'; connect-src 'self' wss://{$DOMAIN}; img-src 'self' blob: data:; frame-ancestors 'none'"
+	}
+
+	handle /api/attachments/* {
+		encode off
+		reverse_proxy app:8080 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle /api/users/*/avatar {
+		encode off
+		reverse_proxy app:8080 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle /api/servers/*/icon {
+		encode off
+		reverse_proxy app:8080 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle /api/* {
+		reverse_proxy app:8080 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle /ws {
+		reverse_proxy app:8080 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle {
+		try_files {path} /index.html
+		file_server
+	}
+	log {
+		format filter {
+			wrap console
+			fields {
+				request>uri delete
+			}
+		}
+	}
+}

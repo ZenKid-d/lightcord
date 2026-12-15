@@ -1,0 +1,12 @@
+[Unit]
+Description=LightCord daily encrypted backup (docker compose exec lightcord backup)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# WorkingDirectory must point at the directory containing docker-compose.yml.
+# Adjust on install: sed replacement or a drop-in override.
+WorkingDirectory=/opt/lightcord
+ExecStart=/usr/bin/docker compose exec -T app lightcord backup
+# No shell pipes: backup runs inside the Rust process (pipefail N/A, plan §4.8 step 8).

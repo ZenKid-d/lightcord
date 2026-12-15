@@ -1,0 +1,1 @@
+# sqlx offline metadata: generate with `cargo sqlx prepare` against DATABASE_URL, commit output here. Queries in this crate are runtime (no query! macros), so builds work with SQLX_OFFLINE=true without it.

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#121828" />
+    <title>LightCord</title>
+    <script>
+      // Invite-фрагмент обрабатывается ДО загрузки приложения (см. src/app/inviteEntry.ts):
+      // токен читается из location.hash, сразу стирается из адресной строки и истории
+      // (history.replaceState), сохраняется в sessionStorage. Сервер fragment не видит.
+      (function () {
+        var hash = window.location.hash || '';
+        var m = hash.match(/^#\/invite\/([^/]+)\/?$/);
+        if (m) {
+          try { window.sessionStorage.setItem('lc_invite_token', decodeURIComponent(m[1])); } catch (e) {}
+          try { window.history.replaceState(null, '', window.location.pathname + window.location.search + '#/join'); } catch (e) {}
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

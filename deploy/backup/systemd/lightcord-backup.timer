@@ -1,0 +1,10 @@
+[Unit]
+Description=LightCord daily backup timer (03:00)
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+Unit=lightcord-backup.service
+
+[Install]
+WantedBy=timers.target

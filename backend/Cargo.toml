@@ -1,0 +1,46 @@
+[package]
+name = "lightcord-backend"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "lightcord"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lightcord"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws", "macros"] }
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "time", "migrate", "macros", "chrono"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+argon2 = "0.5"
+rand = "0.9"
+sha2 = "0.10"
+base64 = "0.22"
+hmac = "0.12"
+sha1 = "0.10"
+tower-http = { version = "0.6", features = ["trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
+aws-sdk-s3 = "1"
+aws-config = "1"
+web-push = "0.10"
+age = "0.11"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+regex = "1"
+clap = { version = "4", features = ["derive"] }
+rpassword = "7"
+futures-util = "0.3"
+once_cell = "1"
+colored = "3"
+thiserror = "2"
+
+[profile.release]
+lto = "thin"

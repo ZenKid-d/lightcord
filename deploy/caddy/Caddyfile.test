@@ -1,7 +1,7 @@
 {$YC_SG_NAME} {
 	@binary path /api/attachments/* /api/users/*/avatar /api/servers/*/icon
-	encode @binary off
-	encode zstd gzip
+	@notbinary not path /api/attachments/* /api/users/*/avatar /api/servers/*/icon
+	encode @notbinary zstd gzip
 	request_body /api/* {
 		max_size 55MB
 	}

@@ -15,6 +15,7 @@ import {
   toastError,
   toastSuccess,
 } from '@/ui'
+import { useT } from '@/i18n'
 
 // Настройки сервера (S3): переименование + иконка, передача владения, удаление (ввод названия),
 // список банов с разбаном. Открывается из ChannelList/ShellPage кнопкой «Настройки сервера».
@@ -39,6 +40,7 @@ export function ServerSettingsDialog({
   members: MemberSummary[]
   onDeleted?: () => void
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(serverName)
@@ -75,11 +77,11 @@ export function ServerSettingsDialog({
       fd.append('name', name.trim())
       if (icon) fd.append('icon', icon)
       await api.putForm(`/api/servers/${serverId}`, fd)
-      toastSuccess('Настройки сервера сохранены')
+      toastSuccess(t('servers.saved'))
       invalidate()
       setOpen(false)
     } catch (err) {
-      toastError('Не удалось сохранить настройки', err instanceof ApiError ? err.message : undefined)
+      toastError(t('servers.saveFailed'), err instanceof ApiError ? err.message : undefined)
     } finally {
       setBusy(false)
     }
@@ -88,43 +90,43 @@ export function ServerSettingsDialog({
   const transfer = useMutation({
     mutationFn: () => api.post(`/api/servers/${serverId}/transfer-ownership`, { userId: newOwnerId }),
     onSuccess: () => {
-      toastSuccess('Владение передано')
+      toastSuccess(t('servers.transferred'))
       invalidate()
     },
-    onError: (err) => toastError('Не удалось передать владение', err instanceof ApiError ? err.message : undefined),
+    onError: (err) => toastError(t('servers.transferFailed'), err instanceof ApiError ? err.message : undefined),
   })
 
   const remove = useMutation({
     mutationFn: () => api.del(`/api/servers/${serverId}`),
     onSuccess: () => {
-      toastSuccess('Сервер удалён')
+      toastSuccess(t('servers.deleted'))
       setOpen(false)
       invalidate()
       onDeleted?.()
     },
-    onError: (err) => toastError('Не удалось удалить сервер', err instanceof ApiError ? err.message : undefined),
+    onError: (err) => toastError(t('servers.deleteFailed'), err instanceof ApiError ? err.message : undefined),
   })
 
   const unban = useMutation({
     mutationFn: (userId: string) => api.del(`/api/servers/${serverId}/bans/${userId}`),
     onSuccess: () => {
-      toastSuccess('Пользователь разблокирован')
+      toastSuccess(t('servers.unbanned'))
       void queryClient.invalidateQueries({ queryKey: ['bans', serverId] })
     },
-    onError: (err) => toastError('Не удалось разблокировать', err instanceof ApiError ? err.message : undefined),
+    onError: (err) => toastError(t('servers.unbanFailed'), err instanceof ApiError ? err.message : undefined),
   })
 
   const leave = useMutation({
     mutationFn: () => api.post(`/api/servers/${serverId}/leave`, {}),
     onSuccess: () => {
-      toastSuccess('Вы вышли из сервера')
+      toastSuccess(t('servers.left'))
       setOpen(false)
       invalidate()
       onDeleted?.()
     },
     onError: (err) => {
       const msg = err instanceof ApiError ? err.message : undefined
-      toastError('Не удалось выйти из сервера', msg)
+      toastError(t('servers.leaveFailed'), msg)
     },
   })
 
@@ -133,47 +135,47 @@ export function ServerSettingsDialog({
 
   return (
     <GlassDialog open={open} onOpenChange={setOpen}>
-      <GlassButton size="sm" onClick={() => setOpen(true)} aria-label="Настройки сервера">
-        Настройки сервера
+      <GlassButton size="sm" onClick={() => setOpen(true)} aria-label={t('servers.settingsTrigger')}>
+        {t('servers.settingsTrigger')}
       </GlassButton>
       <GlassDialogContent>
         <div style={{ display: 'grid', gap: 16, maxHeight: '80dvh', overflowY: 'auto' }}>
           <div>
             <GlassDialogTitle>{serverName}</GlassDialogTitle>
-            <GlassDialogDescription>Название, иконка, участники, блокировки и передача владения.</GlassDialogDescription>
+            <GlassDialogDescription>{t('servers.settingsDescription')}</GlassDialogDescription>
           </div>
 
           <form onSubmit={save} style={{ display: 'grid', gap: 10 }}>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-              Название сервера
-              <GlassInput value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required aria-label="Название сервера" />
+              {t('servers.serverNameLabel')}
+              <GlassInput value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required aria-label={t('servers.serverNameLabel')} />
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-              Новая иконка (необязательно)
+              {t('servers.newIconOptional')}
               <input data-allow-raw
                 type="file"
                 accept="image/png,image/jpeg,image/gif,image/webp"
-                aria-label="Иконка сервера"
+                aria-label={t('servers.serverIconLabel')}
                 onChange={(e) => setIcon(e.target.files?.[0] ?? null)}
               />
             </label>
             <GlassButton type="submit" material="tinted" className="bg-sky-500 text-white" size="sm" disabled={busy || !name.trim()}>
-              {busy ? 'Сохраняем…' : 'Сохранить'}
+              {busy ? t('common.saving') : t('common.save')}
             </GlassButton>
           </form>
 
-          <section aria-label="Заблокированные" style={{ display: 'grid', gap: 6 }}>
-            <h3 style={{ margin: 0, fontSize: 13 }}>Заблокированные пользователи</h3>
+          <section aria-label={t('servers.bannedTitle')} style={{ display: 'grid', gap: 6 }}>
+            <h3 style={{ margin: 0, fontSize: 13 }}>{t('servers.bannedTitle')}</h3>
             {(bansQuery.data ?? []).length === 0 ? (
               <p style={{ margin: 0, fontSize: 13, color: 'var(--lc-text-dim)' }}>
-                {bansQuery.isLoading ? 'Загружаем…' : 'Никого не заблокировано.'}
+                {bansQuery.isLoading ? t('common.loadingShort') : t('servers.bannedEmpty')}
               </p>
             ) : (
               (bansQuery.data ?? []).map((b) => (
                 <div key={b.user_id} style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
                   <span style={{ flex: 1 }}>{b.nickname}</span>
                   <GlassButton size="sm" disabled={unban.isPending} onClick={() => unban.mutate(b.user_id)}>
-                    Разблокировать
+                    {t('servers.unban')}
                   </GlassButton>
                 </div>
               ))
@@ -181,49 +183,49 @@ export function ServerSettingsDialog({
           </section>
 
           {isOwner ? (
-            <section aria-label="Передача владения" style={{ display: 'grid', gap: 8 }}>
-              <h3 style={{ margin: 0, fontSize: 13 }}>Передать владение</h3>
+            <section aria-label={t('servers.transferTitle')} style={{ display: 'grid', gap: 8 }}>
+              <h3 style={{ margin: 0, fontSize: 13 }}>{t('servers.transferTitle')}</h3>
               <GlassSelect
-                label="Новый владелец"
-                placeholder="Выберите участника"
+                label={t('servers.newOwnerLabel')}
+                placeholder={t('servers.pickMember')}
                 options={candidates.map((m) => ({ value: m.user_id, label: m.nickname }))}
                 value={newOwnerId}
                 onValueChange={setNewOwnerId}
               />
               <GlassButton size="sm" disabled={!newOwnerId || transfer.isPending} onClick={() => transfer.mutate()}>
-                Передать владение
+                {t('servers.transfer')}
               </GlassButton>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--lc-text-dim)' }}>
-                Вы останетесь админом этого сервера.
+                {t('servers.stayAdminHint')}
               </p>
             </section>
           ) : null}
 
-          <section aria-label="Опасная зона" style={{ display: 'grid', gap: 8, borderTop: '1px solid var(--lc-border)', paddingTop: 12 }}>
-            <h3 style={{ margin: 0, fontSize: 13, color: 'var(--lc-danger)' }}>Опасная зона</h3>
+          <section aria-label={t('servers.dangerZone')} style={{ display: 'grid', gap: 8, borderTop: '1px solid var(--lc-border)', paddingTop: 12 }}>
+            <h3 style={{ margin: 0, fontSize: 13, color: 'var(--lc-danger)' }}>{t('servers.dangerZone')}</h3>
             <div>
               <GlassButton size="sm" disabled={leave.isPending} onClick={() => leave.mutate()}>
-                Покинуть сервер
+                {t('servers.leave')}
               </GlassButton>
               <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--lc-text-dim)' }}>
-                Владелец не может выйти: сначала передайте владение (409 owner_must_transfer).
+                {t('servers.leaveHint')}
               </p>
             </div>
             {isOwner ? (
               <div style={{ display: 'grid', gap: 6 }}>
                 <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-                  Для удаления введите название сервера: {serverName}
-                  <GlassInput value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} aria-label="Подтверждение удаления сервера" />
+                  {t('servers.deleteMinutesHint', { server: serverName })}
+                  <GlassInput value={confirmDelete} onChange={(e) => setConfirmDelete(e.target.value)} aria-label={t('servers.deleteConfirmLabel')} />
                 </label>
                 <GlassButton size="sm" disabled={!deleteMatches || remove.isPending} onClick={() => remove.mutate()}>
-                  Удалить сервер
+                  {t('servers.deleteServer')}
                 </GlassButton>
               </div>
             ) : null}
           </section>
 
           <GlassDialogFooter>
-            <GlassDialogClose variant="quiet">Закрыть</GlassDialogClose>
+            <GlassDialogClose variant="quiet">{t('common.close')}</GlassDialogClose>
           </GlassDialogFooter>
         </div>
       </GlassDialogContent>

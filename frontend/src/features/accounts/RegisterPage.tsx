@@ -3,11 +3,13 @@ import { useNavigate, Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { api, ApiError } from '@/api/client'
 import { GlassButton, GlassCard, GlassInput } from '@/ui'
+import { useT } from '@/i18n'
 
 // Открытая регистрация по нику + почте + паролю. Создаётся ЗАЯВКА (pending),
 // доступ — только после подтверждения владельцем инстанса (AC-1). 409 раскрывает
 // занятость ника/почты — осознанно для закрытого инстанса (R8).
 export function RegisterPage() {
+  const t = useT()
   const navigate = useNavigate()
   const [nickname, setNickname] = useState('')
   const [email, setEmail] = useState('')
@@ -26,7 +28,7 @@ export function RegisterPage() {
     },
     onError: (err) => {
       if (err instanceof ApiError) setError(err.message)
-      else setError('Нет связи с сервером. Проверьте интернет.')
+      else setError(t('common.networkError'))
     },
   })
 
@@ -34,15 +36,15 @@ export function RegisterPage() {
     e.preventDefault()
     setError(null)
     if (!nickname.trim() || !email.trim() || !password) {
-      setError('Заполните все поля.')
+      setError(t('auth.fillAllFields'))
       return
     }
     if (password.length < 8) {
-      setError('Пароль — не короче 8 символов.')
+      setError(t('auth.passwordTooShortClient'))
       return
     }
     if (password.length > 72) {
-      setError('Пароль — не длиннее 72 символов.')
+      setError(t('auth.passwordTooLongClient'))
       return
     }
     mutation.mutate()
@@ -52,42 +54,42 @@ export function RegisterPage() {
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <GlassCard className="w-full" >
         <div style={{ maxWidth: 400, width: '100%', padding: 28 }}>
-          <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>Заявка на доступ</h1>
+          <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>{t('auth.registerTitle')}</h1>
           <p style={{ margin: '0 0 20px', color: 'var(--lc-text-dim)', fontSize: 14 }}>
-            Регистрация открытая, но заявку подтверждает владелец инстанса.
+            {t('auth.registerSubtitle')}
           </p>
           <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-              Ник
+              {t('auth.nickname')}
               <GlassInput
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 autoComplete="nickname"
                 maxLength={32}
                 required
-                aria-label="Ник"
+                aria-label={t('auth.nickname')}
               />
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-              Почта
+              {t('auth.email')}
               <GlassInput
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
                 required
-                aria-label="Почта"
+                aria-label={t('auth.email')}
               />
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-              Пароль (8–72 символа)
+              {t('auth.passwordLength')}
               <GlassInput
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
                 required
-                aria-label="Пароль"
+                aria-label={t('auth.password')}
               />
             </label>
             {error ? (
@@ -96,13 +98,13 @@ export function RegisterPage() {
               </div>
             ) : null}
             <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Отправляем…' : 'Подать заявку'}
+              {mutation.isPending ? t('auth.submitting') : t('auth.submitRequest')}
             </GlassButton>
           </form>
           <p style={{ marginTop: 16, fontSize: 13, color: 'var(--lc-text-dim)' }}>
-            Уже есть аккаунт?{' '}
+            {t('auth.hasAccount')}{' '}
             <Link to="/login" style={{ color: 'var(--lc-accent)' }}>
-              Войти
+              {t('auth.signIn')}
             </Link>
           </p>
         </div>

@@ -5,6 +5,7 @@ import { ensureVoiceWired, useVoiceStore } from '@/state/voiceStore'
 import { usePeerMesh } from './usePeerMesh'
 import { useSpeaking } from './useSpeaking'
 import { toastError } from '@/ui'
+import { useT } from '@/i18n'
 
 // useVoiceRoom — жизненный цикл голосового сеанса поверх mesh.
 // Баннер «Проверьте TURN» через 15 с без connected хотя бы одного пира (или без roster).
@@ -25,6 +26,7 @@ export type VoiceRoomHandle = {
 }
 
 export function useVoiceRoom(): VoiceRoomHandle {
+  const t = useT()
   const meId = useSessionStore((s) => s.me?.id ?? null)
   const myChannelId = useVoiceStore((s) => s.myChannelId)
   const muted = useVoiceStore((s) => s.muted)
@@ -70,7 +72,7 @@ export function useVoiceRoom(): VoiceRoomHandle {
         }, 15_000)
       } catch {
         setStatus('failed')
-        toastError('Нет доступа к микрофону', 'Разрешите микрофон в настройках браузера и попробуйте снова.')
+        toastError(t('voice.noMicAccess'), t('voice.micPermissionHint'))
       }
     },
     [mesh],
@@ -110,18 +112,18 @@ export function useVoiceRoom(): VoiceRoomHandle {
     const off = onWsFrame((frame) => {
       if (frame.type === 'voice.full') {
         setStatus('full')
-        toastError('Голосовой канал полон', 'В канале уже 6 человек.')
+        toastError(t('voice.channelFull'), t('voice.channelFullHint'))
         useVoiceStore.getState().setMyChannel(null)
       }
       if (frame.type === 'error') {
         if (frame.code === 'forbidden' && statusRef.current === 'joining') {
           setStatus('failed')
-          toastError('Нет доступа к голосовому каналу', 'Вы не участник этого сервера.')
+          toastError(t('voice.noVoiceAccess'), t('voice.notMember'))
           useVoiceStore.getState().setMyChannel(null)
         }
         if (frame.code === 'voice_full' || frame.code === 'voice.full') {
           setStatus('full')
-          toastError('Голосовой канал полон', 'В канале уже 6 человек.')
+          toastError(t('voice.channelFull'), t('voice.channelFullHint'))
           useVoiceStore.getState().setMyChannel(null)
         }
       }
@@ -132,7 +134,7 @@ export function useVoiceRoom(): VoiceRoomHandle {
           mesh.leave()
           useVoiceStore.getState().setMyChannel(null)
           setStatus('left')
-          toastError('Голос отключён: соединение потеряно', 'Нажмите «Присоединиться», чтобы вернуться в канал.')
+          toastError(t('voice.disconnected'), t('voice.reconnectHint'))
         } else if (ids.length > 1) {
           everConnectedRef.current = true
           setStatus((prev) => (prev === 'joining' ? 'connected' : prev))

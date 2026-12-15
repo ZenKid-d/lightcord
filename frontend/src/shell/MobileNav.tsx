@@ -1,4 +1,5 @@
 import { GlassButton } from '@/ui'
+import { useT } from '@/i18n'
 
 // Нижняя мобильная навигация (<768px): Серверы / Каналы / Голос / Профиль.
 // Активный раздел — обычный plain-элемент (панели не стекло, только контролы).
@@ -11,15 +12,17 @@ export function MobileNav({
   tab: MobileTab
   onChange: (tab: MobileTab) => void
 }) {
+  const t = useT()
   const items: { id: MobileTab; label: string; icon: string }[] = [
-    { id: 'servers', label: 'Серверы', icon: '▦' },
-    { id: 'channels', label: 'Каналы', icon: '☰' },
-    { id: 'voice', label: 'Голос', icon: '🎙' },
-    { id: 'profile', label: 'Профиль', icon: '👤' },
+    { id: 'servers', label: t('nav.servers'), icon: '▦' },
+    { id: 'channels', label: t('nav.channels'), icon: '☰' },
+    { id: 'voice', label: t('nav.voice'), icon: '🎙' },
+    { id: 'profile', label: t('nav.profile'), icon: '👤' },
   ]
   return (
     <nav
-      aria-label="Навигация"
+      data-testid="mobile-nav"
+      aria-label={t('nav.navigation')}
       style={{
         display: 'flex',
         gap: 6,

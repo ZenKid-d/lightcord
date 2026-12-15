@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { api, ApiError } from '@/api/client'
 import { useQueryClient } from '@tanstack/react-query'
 import { GlassButton, GlassInput, toastError } from '@/ui'
+import { useT } from '@/i18n'
 
 // Композер (S4): текст + вложения.
 // - Enter — отправить, Shift+Enter — новая строка (GlassInput однострочный: Enter ловим keydown).
@@ -16,6 +17,7 @@ export interface ComposerProps {
 }
 
 export function Composer({ channelId, dmThreadId, placeholder }: ComposerProps) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
   const [files, setFiles] = useState<File[]>([])
@@ -36,7 +38,7 @@ export function Composer({ channelId, dmThreadId, placeholder }: ComposerProps) 
       const attachmentIds: string[] = []
       for (const file of files) {
         if (file.size > MAX_ATTACHMENT_BYTES) {
-          toastError(`Файл «${file.name}» больше 50 МиБ`)
+          toastError(t('composer.fileTooLarge', { name: file.name }))
           continue
         }
         setUploading(file.name)
@@ -51,7 +53,7 @@ export function Composer({ channelId, dmThreadId, placeholder }: ComposerProps) 
       setFiles([])
       void queryClient.invalidateQueries({ queryKey })
     } catch (err) {
-      toastError('Не удалось отправить', err instanceof ApiError ? err.message : undefined)
+      toastError(t('composer.sendFailed'), err instanceof ApiError ? err.message : undefined)
     } finally {
       setBusy(false)
       setUploading(null)
@@ -71,26 +73,26 @@ export function Composer({ channelId, dmThreadId, placeholder }: ComposerProps) 
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 12 }}>
           {files.map((f) => (
             <li key={`${f.name}-${f.size}`} style={{ padding: '4px 8px', borderRadius: 999, background: 'var(--lc-panel-strong)', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-              <span>{f.name} ({Math.max(1, Math.round(f.size / 1024))} КБ)</span>
-              <button data-allow-raw type="button" aria-label={`Убрать ${f.name}`} onClick={() => setFiles(files.filter((x) => x !== f))} style={{ background: 'transparent', border: 0, color: 'var(--lc-text-dim)', cursor: 'pointer' }}>
+              <span>{f.name} ({new Intl.NumberFormat().format(Math.max(1, Math.round(f.size / 1024)))} {t('messages.kb')})</span>
+              <button data-allow-raw type="button" aria-label={t('composer.removeFile', { name: f.name })} onClick={() => setFiles(files.filter((x) => x !== f))} style={{ background: 'transparent', border: 0, color: 'var(--lc-text-dim)', cursor: 'pointer' }}>
                 ✕
               </button>
             </li>
           ))}
         </ul>
       ) : null}
-      {uploading ? <p style={{ margin: 0, fontSize: 12, color: 'var(--lc-text-dim)' }}>Загружаем: {uploading}…</p> : null}
+      {uploading ? <p style={{ margin: 0, fontSize: 12, color: 'var(--lc-text-dim)' }}>{t('composer.uploadingFile', { name: uploading ?? '' })}</p> : null}
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
         <div style={{ flex: 1, minWidth: 0 }} onKeyDown={onKeyDown}>
           <GlassInput
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={placeholder ?? 'Сообщение… (@ник — упомянуть)'}
-            aria-label="Текст сообщения"
+            placeholder={placeholder ?? t('composer.placeholder')}
+            aria-label={t('messages.messageTextLabel')}
             className="w-full"
           />
         </div>
-        <GlassButton size="sm" type="button" aria-label="Прикрепить файл" onClick={() => fileRef.current?.click()}>
+        <GlassButton size="sm" type="button" aria-label={t('composer.attachFile')} onClick={() => fileRef.current?.click()}>
           📎
         </GlassButton>
         <input data-allow-raw
@@ -98,13 +100,13 @@ export function Composer({ channelId, dmThreadId, placeholder }: ComposerProps) 
           type="file"
           multiple
           hidden
-          aria-label="Файлы для вложения"
+          aria-label={t('composer.filesLabel')}
           onChange={(e) => {
             const picked = Array.from(e.target.files ?? [])
             const ok: File[] = []
             for (const f of picked) {
               if (f.size > MAX_ATTACHMENT_BYTES) {
-                toastError(`Файл «${f.name}» больше 50 МиБ — не прикреплён`)
+                toastError(t('composer.fileTooLargeSkip', { name: f.name }))
                 continue
               }
               ok.push(f)
@@ -114,7 +116,7 @@ export function Composer({ channelId, dmThreadId, placeholder }: ComposerProps) 
           }}
         />
         <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={busy || (!text.trim() && files.length === 0)}>
-          {busy ? '…' : 'Отправить'}
+          {busy ? '…' : t('composer.send')}
         </GlassButton>
       </div>
     </form>

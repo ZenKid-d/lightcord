@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { GlassBadge, GlassButton, GlassCard, Switch } from '@/ui'
+import { useT } from '@/i18n'
 import { useSessionStore } from '@/state/sessionStore'
 import { useVoiceStore } from '@/state/voiceStore'
 import { useVoiceRoom, type VoiceRoomHandle } from './useVoiceRoom'
@@ -13,6 +14,7 @@ function initials(name: string): string {
 
 /** Внутренняя панель на готовом сеансе (один useVoiceRoom на ShellPage). */
 export function VoiceBarInner({ channelId, channelName, room }: { channelId: string | null; channelName?: string; room: VoiceRoomHandle }) {
+  const t = useT()
   const me = useSessionStore((s) => s.me)
   const meId = me?.id ?? null
   const rosters = useVoiceStore((s) => s.rosters)
@@ -40,7 +42,7 @@ export function VoiceBarInner({ channelId, channelName, room }: { channelId: str
 
   return (
     <div
-      aria-label="Голосовой канал"
+      aria-label={t('voice.channelLabel')}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -53,32 +55,32 @@ export function VoiceBarInner({ channelId, channelName, room }: { channelId: str
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         <strong style={{ fontSize: 13 }}>
-          {channelName ? `♪ ${channelName}` : 'Голосовой канал'}
+          {channelName ? `♪ ${channelName}` : t('voice.defaultName')}
         </strong>
         <GlassBadge>{`${participants.length}/6`}</GlassBadge>
         {!inThis ? (
           <GlassButton size="sm" onClick={() => void room.join(channelId)} disabled={joining}>
-            {joining ? 'Подключение…' : 'Присоединиться'}
+            {joining ? t('voice.connecting') : t('voice.join')}
           </GlassButton>
         ) : (
           <>
-            <GlassButton size="sm" onClick={room.leave} aria-label="Покинуть голосовой канал">
-              Выйти
+            <GlassButton size="sm" onClick={room.leave} aria-label={t('voice.leaveLabel')}>
+              {t('voice.leave')}
             </GlassButton>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
               <Switch
                 checked={!room.muted}
                 onChange={(on) => room.setMuted(!on)}
-                label="Микрофон"
-                aria-label={room.muted ? 'Включить микрофон' : 'Выключить микрофон'}
+                label={t('voice.microphone')}
+                aria-label={room.muted ? t('voice.micOn') : t('voice.micOff')}
               />
             </span>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
               <Switch
                 checked={!deafened}
                 onChange={(on) => room.setDeafened(!on)}
-                label="Звук"
-                aria-label={deafened ? 'Включить звук' : 'Заглушить всё'}
+                label={t('voice.sound')}
+                aria-label={deafened ? t('voice.soundOn') : t('voice.soundOffAll')}
               />
             </span>
           </>
@@ -87,10 +89,10 @@ export function VoiceBarInner({ channelId, channelName, room }: { channelId: str
 
       {failed ? (
         <div style={{ fontSize: 13, color: 'var(--lc-danger)' }} role="alert">
-          Не удалось установить соединение. Проверьте TURN
+          {t('voice.turnFailed')}
           {!inThis ? (
             <GlassButton size="sm" onClick={() => void room.join(channelId)} style={{ marginLeft: 8 }}>
-              Повторить
+              {t('voice.retry')}
             </GlassButton>
           ) : null}
         </div>
@@ -132,10 +134,10 @@ export function VoiceBarInner({ channelId, channelName, room }: { channelId: str
                   </span>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {isMe ? `${me?.nickname ?? 'Вы'} (вы)` : p.user_id.slice(0, 8)}
+                      {isMe ? `${me?.nickname ?? t('voice.you')} ${t('voice.youMark')}` : p.user_id.slice(0, 8)}
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--lc-text-dim)' }}>
-                      {p.deafened ? 'Заглушён' : p.muted ? 'Микрофон выкл' : speaking ? 'Говорит' : 'В канале'}
+                      {p.deafened ? t('voice.deafened') : p.muted ? t('voice.muted') : speaking ? t('voice.speaking') : t('voice.inChannel')}
                     </div>
                   </div>
                 </div>

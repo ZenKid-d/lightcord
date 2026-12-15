@@ -54,3 +54,12 @@ body {
   background: rgba(255, 255, 255, 0.18);
   border-radius: 8px;
 }
+
+/* S6: prefers-reduced-motion — кит сам обрабатывает (engine.ts frost springs,
+   glass-layer CSS), AppShell добавляет класс на root для кастомных анимаций. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

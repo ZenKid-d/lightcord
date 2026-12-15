@@ -4,6 +4,7 @@ import { api, ApiError } from '@/api/client'
 import type { NotificationLevel, NotificationSettings } from '@/api/types'
 import { useSessionStore } from '@/state/sessionStore'
 import { GlassButton, GlassCard, GlassTabs, Switch, toastError, toastSuccess } from '@/ui'
+import { useT } from '@/i18n'
 
 // Настройки push (§4.10): уровень dm_mentions|all, push_enabled, admin_application_push.
 // Разрешение браузера запрашивается ТОЛЬКО по жесту пользователя (кнопка ниже).
@@ -27,6 +28,7 @@ const DEFAULT_SETTINGS: NotificationSettings = {
 }
 
 export function NotificationSettingsPanel({ initial }: { initial?: NotificationSettings }) {
+  const t = useT()
   const me = useSessionStore((s) => s.me)
   const isOwner = Boolean(me?.is_instance_owner)
   const [level, setLevel] = useState<NotificationLevel>(initial?.level ?? DEFAULT_SETTINGS.level)
@@ -51,13 +53,13 @@ export function NotificationSettingsPanel({ initial }: { initial?: NotificationS
 
   const enableBrowserPush = async () => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      toastError('Браузер не поддерживает push-уведомления')
+      toastError(t('notifications.browserUnsupported'))
       return
     }
     try {
       const permission = await Notification.requestPermission()
       if (permission !== 'granted') {
-        toastError('Разрешение на уведомления не получено')
+        toastError(t('notifications.permissionDenied'))
         return
       }
       const { public_key } = await api.get<{ public_key: string }>('/api/push/vapid-public-key')
@@ -72,9 +74,9 @@ export function NotificationSettingsPanel({ initial }: { initial?: NotificationS
         p256dh: json.keys?.p256dh ?? '',
         auth: json.keys?.auth ?? '',
       })
-      toastSuccess('Push-уведомления включены в браузере')
+      toastSuccess(t('notifications.enabledInBrowser'))
     } catch (err) {
-      toastError('Не удалось включить push', err instanceof ApiError ? err.message : undefined)
+      toastError(t('notifications.enableFailed'), err instanceof ApiError ? err.message : undefined)
     }
   }
 
@@ -86,9 +88,9 @@ export function NotificationSettingsPanel({ initial }: { initial?: NotificationS
         push_enabled: pushEnabled,
         admin_application_push: adminPush,
       })
-      toastSuccess('Настройки уведомлений сохранены')
+      toastSuccess(t('notifications.saved'))
     } catch (err) {
-      toastError('Не удалось сохранить', err instanceof ApiError ? err.message : undefined)
+      toastError(t('notifications.saveFailed'), err instanceof ApiError ? err.message : undefined)
     } finally {
       setBusy(false)
     }
@@ -97,42 +99,42 @@ export function NotificationSettingsPanel({ initial }: { initial?: NotificationS
   return (
     <GlassCard className="w-full" >
       <div style={cardStyle}>
-        <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>Уведомления</h2>
+        <h2 style={{ margin: '0 0 12px', fontSize: 17 }}>{t('notifications.title')}</h2>
         {remote.isLoading && !initial ? (
-          <p style={{ fontSize: 13, color: 'var(--lc-text-dim)' }}>Загружаем настройки…</p>
+          <p style={{ fontSize: 13, color: 'var(--lc-text-dim)' }}>{t('notifications.loadingSettings')}</p>
         ) : null}
         <div style={{ display: 'grid', gap: 14 }}>
           <div>
-            <div style={{ fontSize: 13, marginBottom: 6 }}>Какие события будят при закрытой вкладке</div>
+            <div style={{ fontSize: 13, marginBottom: 6 }}>{t('notifications.eventsLabel')}</div>
             <GlassTabs
-              aria-label="Уровень уведомлений"
+              aria-label={t('notifications.levelLabel')}
               value={level}
               onValueChange={setLevel}
               options={[
-                { value: 'dm_mentions', label: 'Только DM и упоминания' },
-                { value: 'all', label: 'Все сообщения' },
+                { value: 'dm_mentions', label: t('notifications.levelDmMentions') },
+                { value: 'all', label: t('notifications.levelAll') },
               ]}
             />
           </div>
-          <Switch checked={pushEnabled} onChange={setPushEnabled} label="Push-уведомления включены" />
+          <Switch checked={pushEnabled} onChange={setPushEnabled} label={t('notifications.pushEnabledLabel')} />
           {isOwner ? (
             <Switch
               checked={adminPush}
               onChange={setAdminPush}
-              label="Уведомлять о новых заявках"
-              description="Только для владельца инстанса"
+              label={t('notifications.adminPushLabel')}
+              description={t('notifications.adminPushDescription')}
             />
           ) : null}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <GlassButton size="sm" onClick={enableBrowserPush}>
-              Разрешить уведомления в браузере
+              {t('notifications.allowInBrowser')}
             </GlassButton>
             <GlassButton material="tinted" className="bg-sky-500 text-white" size="sm" onClick={save} disabled={busy}>
-              {busy ? 'Сохраняем…' : 'Сохранить'}
+              {busy ? t('notifications.saving') : t('notifications.save')}
             </GlassButton>
           </div>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--lc-text-dim)' }}>
-            На iPhone: «Поделиться» → «На экран Домой» — иначе iOS не пришлёт push.
+            {t('notifications.iosHint')}
           </p>
         </div>
       </div>

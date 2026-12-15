@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { GlassButton } from '@/ui'
+import { useT } from '@/i18n'
 
 // Мобильный drawer: выезжающая панель слева/справа с затемнением фона.
 // Панель — plain div (не стекло), внутри — обычные элементы и стеклянные контролы.
@@ -16,6 +17,7 @@ export function Drawer({
   onClose: () => void
   children: ReactNode
 }) {
+  const t = useT()
   if (!open) return null
   return (
     <div
@@ -54,7 +56,7 @@ export function Drawer({
           }}
         >
           <strong style={{ fontSize: 15 }}>{title}</strong>
-          <GlassButton size="sm" aria-label="Закрыть" onClick={onClose}>
+          <GlassButton size="sm" aria-label={t('common.close')} onClick={onClose}>
             ✕
           </GlassButton>
         </div>

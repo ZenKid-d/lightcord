@@ -4,6 +4,7 @@ import { api, ApiError } from '@/api/client'
 import type { DmThreadSummary, PublicUser } from '@/api/types'
 import { useUnreadStore } from '@/state/unreadStore'
 import { GlassButton, GlassInput, toastError, toastSuccess } from '@/ui'
+import { useT } from '@/i18n'
 
 // Личные сообщения (AC-19): список DM, создание по поиску пользователя, тред = MessageList+Composer.
 // GET /api/dms → DmThreadSummary[]; POST /api/dms {userId} идемпотентно возвращает тред;
@@ -16,6 +17,7 @@ export function DmPanel({
   activeDmId: string | null
   onSelect: (dmId: string, peer: PublicUser) => void
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const dmUnread = useUnreadStore((s) => s.dms)
   const [search, setSearch] = useState('')
@@ -40,56 +42,56 @@ export function DmPanel({
   const createDm = useMutation({
     mutationFn: (userId: string) => api.post<DmThreadSummary>('/api/dms', { userId }),
     onSuccess: (thread) => {
-      toastSuccess('Диалог открыт')
+      toastSuccess(t('dm.dialogOpened'))
       void queryClient.invalidateQueries({ queryKey: ['dms'] })
       onSelect(thread.id, thread.peer)
     },
-    onError: (err) => toastError('Не удалось открыть диалог', err instanceof ApiError ? err.message : undefined),
+    onError: (err) => toastError(t('dm.openFailed'), err instanceof ApiError ? err.message : undefined),
   })
 
   const threads = useMemo(() => dmsQuery.data ?? [], [dmsQuery.data])
   const people = useMemo(() => userSearch.data ?? [], [userSearch.data])
 
   return (
-    <section aria-label="Личные сообщения" style={{ display: 'grid', gap: 10 }}>
+    <section aria-label={t('dm.title')} style={{ display: 'grid', gap: 10 }}>
       <h3 style={{ margin: 0, fontSize: 12, color: 'var(--lc-text-dim)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-        Личные сообщения
+        {t('dm.title')}
       </h3>
 
       <GlassInput
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Найти человека по нику…"
-        aria-label="Поиск пользователя для DM"
+        placeholder={t('dm.searchPlaceholder')}
+        aria-label={t('dm.searchLabel')}
         className="w-full"
       />
 
       {debounced.length >= 2 ? (
         <div style={{ display: 'grid', gap: 4 }}>
-          {userSearch.isLoading ? <p style={{ margin: 0, fontSize: 13, color: 'var(--lc-text-dim)' }}>Ищем…</p> : null}
+          {userSearch.isLoading ? <p style={{ margin: 0, fontSize: 13, color: 'var(--lc-text-dim)' }}>{t('dm.searching')}</p> : null}
           {people.map((u) => (
             <div key={u.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ flex: 1, fontSize: 14 }}>{u.nickname}</span>
               <GlassButton size="sm" disabled={createDm.isPending} onClick={() => createDm.mutate(u.id)}>
-                Написать
+                {t('dm.write')}
               </GlassButton>
             </div>
           ))}
           {!userSearch.isLoading && people.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 13, color: 'var(--lc-text-dim)' }}>Никого не нашлось</p>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--lc-text-dim)' }}>{t('dm.nobodyFound')}</p>
           ) : null}
         </div>
       ) : null}
 
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 4 }}>
-        {threads.map((t) => {
-          const active = t.id === activeDmId
-          const unread = t.unread || dmUnread[t.id]?.unread || 0
+        {threads.map((thread) => {
+          const active = thread.id === activeDmId
+          const unread = thread.unread || dmUnread[thread.id]?.unread || 0
           return (
-            <li key={t.id}>
+            <li key={thread.id}>
               <button data-allow-raw
                 type="button"
-                onClick={() => onSelect(t.id, t.peer)}
+                onClick={() => onSelect(thread.id, thread.peer)}
                 aria-current={active ? 'true' : undefined}
                 style={{
                   width: '100%',
@@ -107,16 +109,16 @@ export function DmPanel({
                 }}
               >
                 <span
-                  aria-label={t.peer.presence === 'online' ? 'в сети' : t.peer.presence === 'idle' ? 'нет активности' : 'не в сети'}
+                  aria-label={thread.peer.presence === 'online' ? t('presence.online') : thread.peer.presence === 'idle' ? t('presence.idle') : t('presence.offline')}
                   style={{
                     width: 9,
                     height: 9,
                     borderRadius: '50%',
-                    background: t.peer.presence === 'online' ? '#3fce8b' : t.peer.presence === 'idle' ? '#e8b64c' : '#6b7280',
+                    background: thread.peer.presence === 'online' ? '#3fce8b' : thread.peer.presence === 'idle' ? '#e8b64c' : '#6b7280',
                     flexShrink: 0,
                   }}
                 />
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.peer.nickname}</span>
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{thread.peer.nickname}</span>
                 {unread > 0 ? (
                   <span style={{ fontSize: 11, padding: '1px 7px', borderRadius: 999, background: 'var(--lc-accent)', color: '#fff' }}>
                     {unread > 99 ? '99+' : unread}
@@ -128,9 +130,9 @@ export function DmPanel({
         })}
       </ul>
       {threads.length === 0 && !dmsQuery.isLoading ? (
-        <p style={{ margin: 0, fontSize: 13, color: 'var(--lc-text-dim)' }}>Диалогов пока нет. Найдите человека выше.</p>
+        <p style={{ margin: 0, fontSize: 13, color: 'var(--lc-text-dim)' }}>{t('dm.noDialogs')}</p>
       ) : null}
-      {dmsQuery.isError ? <p role="alert" style={{ margin: 0, color: 'var(--lc-danger)', fontSize: 13 }}>Не удалось загрузить диалоги.</p> : null}
+      {dmsQuery.isError ? <p role="alert" style={{ margin: 0, color: 'var(--lc-danger)', fontSize: 13 }}>{t('dm.loadFailed')}</p> : null}
     </section>
   )
 }

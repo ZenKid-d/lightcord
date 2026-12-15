@@ -1,6 +1,7 @@
 // Единая точка UI-примитивов приложения: все контролы — из Liquid Glass
 // (проверяется scripts/check-ui-primitives.sh). Своё — только re-export и тосты.
 import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
+import { useT } from '@/i18n'
 
 export { GlassToaster, toast }
 export { GlassButton, GlassTabs, GlassCard, GlassBadge, GlassSlideToConfirm } from '@/components/liquid-glass'
@@ -28,7 +29,8 @@ export {
 
 /** Тостер: один экземпляр на приложение, монтируется в App. */
 export function AppToaster() {
-  return <GlassToaster aria-label="Уведомления" />
+  const t = useT()
+  return <GlassToaster aria-label={t('common.notifications')} />
 }
 
 export function toastError(title: string, description?: string) {

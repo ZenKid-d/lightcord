@@ -1,4 +1,4 @@
-import { apiErrorMessage } from './errors.ru'
+import { apiErrorMessage } from '@/i18n/errors'
 
 // REST-клиент LightCord. Сессия — cookie lc_session (HttpOnly), credentials: include.
 // Транспорт: fetch. В dev Vite проксирует /api и /ws на localhost:8080 (vite.config.ts);

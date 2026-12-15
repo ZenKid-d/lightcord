@@ -5,6 +5,7 @@ import { api, ApiError } from '@/api/client'
 import type { Me } from '@/api/types'
 import { useSessionStore } from '@/state/sessionStore'
 import { GlassButton, GlassCard, GlassInput, toastError } from '@/ui'
+import { useT } from '@/i18n'
 
 const cardStyle: React.CSSProperties = {
   maxWidth: 400,
@@ -15,6 +16,7 @@ const cardStyle: React.CSSProperties = {
 // Вход: ник или почта + пароль. Неверный пароль — всегда 401 одинаково;
 // pending/rejected/expired показываем честно (порядок §4.11, без перечисления аккаунтов).
 export function LoginPage() {
+  const t = useT()
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const queryClient = useQueryClient()
@@ -40,10 +42,10 @@ export function LoginPage() {
           return
         }
         setError(err.message)
-        toastError('Не удалось войти', err.message)
+        toastError(t('auth.loginFailed'), err.message)
         return
       }
-      setError('Нет связи с сервером. Проверьте интернет.')
+      setError(t('common.networkError'))
     },
   })
 
@@ -51,7 +53,7 @@ export function LoginPage() {
     e.preventDefault()
     setError(null)
     if (!login.trim() || !password) {
-      setError('Введите логин и пароль.')
+      setError(t('auth.enterLoginPassword'))
       return
     }
     mutation.mutate()
@@ -63,28 +65,28 @@ export function LoginPage() {
         <div style={cardStyle}>
           <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>LightCord</h1>
           <p style={{ margin: '0 0 20px', color: 'var(--lc-text-dim)', fontSize: 14 }}>
-            Вход для своих. Заявку на доступ подтверждает владелец инстанса.
+            {t('auth.loginSubtitle')}
           </p>
           <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-              Ник или почта
+              {t('auth.loginOrEmail')}
               <GlassInput
                 value={login}
                 onChange={(e) => setLogin(e.target.value)}
                 autoComplete="username"
                 required
-                aria-label="Ник или почта"
+                aria-label={t('auth.loginOrEmail')}
               />
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-              Пароль
+              {t('auth.password')}
               <GlassInput
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
                 required
-                aria-label="Пароль"
+                aria-label={t('auth.password')}
               />
             </label>
             {error ? (
@@ -93,13 +95,13 @@ export function LoginPage() {
               </div>
             ) : null}
             <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Входим…' : 'Войти'}
+              {mutation.isPending ? t('auth.signingIn') : t('auth.signIn')}
             </GlassButton>
           </form>
           <p style={{ marginTop: 16, fontSize: 13, color: 'var(--lc-text-dim)' }}>
-            Нет аккаунта?{' '}
+            {t('auth.noAccount')}{' '}
             <Link to="/register" style={{ color: 'var(--lc-accent)' }}>
-              Подать заявку на регистрацию
+              {t('auth.requestAccess')}
             </Link>
           </p>
         </div>

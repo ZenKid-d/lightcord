@@ -5,12 +5,14 @@ import { api, ApiError } from '@/api/client'
 import { useSessionStore } from '@/state/sessionStore'
 import { peekInviteToken, clearInviteToken } from '@/app/inviteEntry'
 import { GlassButton, GlassCard, GlassInput, toastError, toastSuccess } from '@/ui'
+import { useT } from '@/i18n'
 
 // Вход по инвайту (§4.12): страница /join.
 // - Без сессии: просим войти (токен уже в sessionStorage, после логина вернёмся сюда).
 // - С сессией: POST /api/invites/preview {token} → название сервера → «Войти».
 // - Успешный join: токен очищаем из sessionStorage и адресной строки (replaceState).
 export function JoinPage() {
+  const t = useT()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const me = useSessionStore((s) => s.me)
@@ -28,7 +30,7 @@ export function JoinPage() {
       setError(null)
     },
     onError: (err) => {
-      setError(err instanceof ApiError ? err.message : 'Ссылка недействительна.')
+      setError(err instanceof ApiError ? err.message : t('invite.invalidLink'))
     },
   })
 
@@ -40,11 +42,11 @@ export function JoinPage() {
         window.history.replaceState(null, '', '/join')
       }
       void queryClient.invalidateQueries({ queryKey: ['servers'] })
-      toastSuccess('Вы на сервере')
+      toastSuccess(t('invite.joined'))
       navigate('/', { replace: true })
     },
     onError: (err) => {
-      toastError('Не удалось войти на сервер', err instanceof ApiError ? err.message : undefined)
+      toastError(t('invite.joinFailed'), err instanceof ApiError ? err.message : undefined)
     },
   })
 
@@ -63,16 +65,16 @@ export function JoinPage() {
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <GlassCard className="w-full" >
         <div style={{ maxWidth: 440, width: '100%', padding: 28, display: 'grid', gap: 14 }}>
-          <h1 style={{ margin: 0, fontSize: 20 }}>Приглашение на сервер</h1>
+          <h1 style={{ margin: 0, fontSize: 20 }}>{t('invite.joinTitle')}</h1>
 
           {!me ? (
             <>
               <p style={{ margin: 0, color: 'var(--lc-text-dim)', fontSize: 14, lineHeight: 1.6 }}>
-                Сначала войдите в LightCord — после входа мы вернём вас к этому приглашению.
+                {t('invite.joinLoginFirst')}
               </p>
               <Link to="/login?invite=1&next=/join" style={{ textDecoration: 'none' }}>
                 <GlassButton material="tinted" className="bg-sky-500 text-white">
-                  Войти
+                  {t('invite.signIn')}
                 </GlassButton>
               </Link>
             </>
@@ -80,19 +82,19 @@ export function JoinPage() {
             <>
               {!storedToken ? (
                 <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-                  Вставьте токен приглашения из ссылки
+                  {t('invite.pasteToken')}
                   <GlassInput
                     value={manualToken}
                     onChange={(e) => setManualToken(e.target.value)}
-                    aria-label="Токен приглашения"
-                    placeholder="токен из ссылки"
+                    aria-label={t('invite.tokenLabel')}
+                    placeholder={t('invite.tokenPlaceholder')}
                   />
                 </label>
               ) : null}
 
               {serverName ? (
                 <p style={{ margin: 0, fontSize: 14 }}>
-                  Сервер: <strong>{serverName}</strong>
+                  {t('invite.serverLabel')}: <strong>{serverName}</strong>
                 </p>
               ) : null}
               {error ? (
@@ -108,7 +110,7 @@ export function JoinPage() {
                     disabled={!token || preview.isPending}
                     onClick={() => token && preview.mutate(token)}
                   >
-                    Показать сервер
+                    {t('invite.showServer')}
                   </GlassButton>
                 ) : (
                   <GlassButton
@@ -117,11 +119,11 @@ export function JoinPage() {
                     disabled={!token || join.isPending}
                     onClick={() => token && join.mutate(token)}
                   >
-                    Войти на сервер
+                    {t('invite.joinServer')}
                   </GlassButton>
                 )}
                 <Link to="/" style={{ textDecoration: 'none' }}>
-                  <GlassButton size="md">К чату</GlassButton>
+                  <GlassButton size="md">{t('invite.toChat')}</GlassButton>
                 </Link>
               </div>
             </>

@@ -14,6 +14,8 @@ import {
   GlassSelect,
 } from '@/ui'
 import { toastError, toastSuccess } from '@/ui'
+import { useT, translate } from '@/i18n'
+import { getCurrentLang } from '@/i18n/currentLang'
 
 // Управление каналами (S3): создание (kind text|voice), переименование, удаление.
 // Только админы сервера: POST /api/servers/{id}/channels, PATCH /api/channels/{id}, DELETE /api/channels/{id}.
@@ -26,6 +28,7 @@ export function ChannelCreateDialog({
   serverId: string
   onCreated?: (channel: ChannelSummary) => void
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
@@ -42,15 +45,15 @@ export function ChannelCreateDialog({
         name: name.trim(),
         kind,
       })
-      toastSuccess('Канал создан')
+      toastSuccess(t('channels.created'))
       setOpen(false)
       setName('')
       void queryClient.invalidateQueries({ queryKey: ['channels', serverId] })
       onCreated?.(created)
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Не удалось создать канал.'
+      const msg = err instanceof ApiError ? err.message : t('channels.createFailed')
       setError(msg)
-      toastError('Ошибка', msg)
+      toastError(t('common.error'), msg)
     } finally {
       setBusy(false)
     }
@@ -58,22 +61,22 @@ export function ChannelCreateDialog({
 
   return (
     <GlassDialog open={open} onOpenChange={setOpen}>
-      <GlassButton size="sm" onClick={() => setOpen(true)} aria-label="Создать канал">
-        + Канал
+      <GlassButton size="sm" onClick={() => setOpen(true)} aria-label={t('channels.createChannelLabel')}>
+        {t('channels.createChannel')}
       </GlassButton>
       <GlassDialogContent>
         <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
-          <GlassDialogTitle>Новый канал</GlassDialogTitle>
-          <GlassDialogDescription>Текстовый — для сообщений, голосовой — для созвонов (до 6 человек).</GlassDialogDescription>
+          <GlassDialogTitle>{t('channels.newChannel')}</GlassDialogTitle>
+          <GlassDialogDescription>{t('channels.newChannelDescription')}</GlassDialogDescription>
           <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-            Название
-            <GlassInput value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required aria-label="Название канала" />
+            {t('channels.channelNameLabel')}
+            <GlassInput value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required aria-label={t('channels.channelNameLabel')} />
           </label>
           <GlassSelect
-            label="Тип канала"
+            label={t('channels.channelType')}
             options={[
-              { value: 'text', label: 'Текстовый' },
-              { value: 'voice', label: 'Голосовой' },
+              { value: 'text', label: t('channels.typeText') },
+              { value: 'voice', label: t('channels.typeVoice') },
             ]}
             value={kind}
             onValueChange={(v) => setKind((v as ChannelKind | null) ?? 'text')}
@@ -84,9 +87,9 @@ export function ChannelCreateDialog({
             </p>
           ) : null}
           <GlassDialogFooter>
-            <GlassDialogClose variant="quiet" type="button">Отмена</GlassDialogClose>
+            <GlassDialogClose variant="quiet" type="button">{t('common.cancel')}</GlassDialogClose>
             <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={busy || !name.trim()}>
-              {busy ? 'Создаём…' : 'Создать'}
+              {busy ? t('common.creating') : t('servers.create')}
             </GlassButton>
           </GlassDialogFooter>
         </form>
@@ -102,6 +105,7 @@ export function ChannelRenameDialog({
   channel: ChannelSummary
   triggerLabel?: string
 }) {
+  const t = useT()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(channel.name)
@@ -112,11 +116,11 @@ export function ChannelRenameDialog({
     setBusy(true)
     try {
       await api.patch(`/api/channels/${channel.id}`, { name: name.trim() })
-      toastSuccess('Канал переименован')
+      toastSuccess(t('channels.renamed'))
       setOpen(false)
       void queryClient.invalidateQueries({ queryKey: ['channels', channel.server_id] })
     } catch (err) {
-      toastError('Не удалось переименовать канал', err instanceof ApiError ? err.message : undefined)
+      toastError(t('channels.renameFailed'), err instanceof ApiError ? err.message : undefined)
     } finally {
       setBusy(false)
     }
@@ -124,20 +128,20 @@ export function ChannelRenameDialog({
 
   return (
     <GlassDialog open={open} onOpenChange={(v) => { setOpen(v); if (v) setName(channel.name) }}>
-      <GlassButton size="sm" onClick={() => { setName(channel.name); setOpen(true) }} aria-label={`Переименовать канал ${channel.name}`}>
+      <GlassButton size="sm" onClick={() => { setName(channel.name); setOpen(true) }} aria-label={t('channels.renameChannelLabel', { name: channel.name })}>
         {triggerLabel ?? '✎'}
       </GlassButton>
       <GlassDialogContent>
         <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
-          <GlassDialogTitle>Переименовать канал</GlassDialogTitle>
+          <GlassDialogTitle>{t('channels.renameChannel')}</GlassDialogTitle>
           <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-            Название
-            <GlassInput value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required aria-label="Название канала" />
+            {t('channels.channelNameLabel')}
+            <GlassInput value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required aria-label={t('channels.channelNameLabel')} />
           </label>
           <GlassDialogFooter>
-            <GlassDialogClose variant="quiet" type="button">Отмена</GlassDialogClose>
+            <GlassDialogClose variant="quiet" type="button">{t('common.cancel')}</GlassDialogClose>
             <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={busy || !name.trim()}>
-              Сохранить
+              {t('common.save')}
             </GlassButton>
           </GlassDialogFooter>
         </form>
@@ -147,13 +151,14 @@ export function ChannelRenameDialog({
 }
 
 export async function deleteChannel(channel: ChannelSummary, invalidate: () => void): Promise<void> {
-  if (!window.confirm(`Удалить канал «${channel.name}»? Сообщения в нём будут потеряны.`)) return
+  const tr = (path: string, params?: Record<string, string | number>) => translate(getCurrentLang(), path, params)
+  if (!window.confirm(tr('channels.deleteConfirm', { name: channel.name }))) return
   try {
     await api.del(`/api/channels/${channel.id}`)
-    toastSuccess('Канал удалён')
+    toastSuccess(tr('channels.channelDeleted'))
     invalidate()
   } catch (err) {
-    toastError('Не удалось удалить канал', err instanceof ApiError ? err.message : undefined)
+    toastError(tr('channels.channelDeleteFailed'), err instanceof ApiError ? err.message : undefined)
   }
 }
 

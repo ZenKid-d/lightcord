@@ -13,9 +13,11 @@ import {
   toastError,
   toastSuccess,
 } from '@/ui'
+import { useT } from '@/i18n'
 
 // Создание сервера (S3): POST /api/servers (multipart: name, icon?). Создатель — владелец+admin.
 export function ServerCreateDialog({ onCreated }: { onCreated?: (serverId: string) => void }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [icon, setIcon] = useState<File | null>(null)
@@ -31,15 +33,15 @@ export function ServerCreateDialog({ onCreated }: { onCreated?: (serverId: strin
       fd.append('name', name.trim())
       if (icon) fd.append('icon', icon)
       const created = await api.upload<{ id: string }>('/api/servers', fd)
-      toastSuccess('Сервер создан')
+      toastSuccess(t('servers.created'))
       setOpen(false)
       setName('')
       setIcon(null)
       onCreated?.(created.id)
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Не удалось создать сервер.'
+      const msg = err instanceof ApiError ? err.message : t('servers.createFailed')
       setError(msg)
-      toastError('Ошибка', msg)
+      toastError(t('common.error'), msg)
     } finally {
       setBusy(false)
     }
@@ -47,22 +49,22 @@ export function ServerCreateDialog({ onCreated }: { onCreated?: (serverId: strin
 
   return (
     <GlassDialog open={open} onOpenChange={setOpen}>
-      <GlassDialogTrigger size="sm">Создать сервер</GlassDialogTrigger>
+      <GlassDialogTrigger size="sm">{t('servers.create')}</GlassDialogTrigger>
       <GlassDialogContent>
         <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
-          <GlassDialogTitle>Новый сервер</GlassDialogTitle>
-          <GlassDialogDescription>Вы станете владельцем и админом этого сервера.</GlassDialogDescription>
+          <GlassDialogTitle>{t('servers.createTitle')}</GlassDialogTitle>
+          <GlassDialogDescription>{t('servers.createDescription')}</GlassDialogDescription>
           <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-            Название
-            <GlassInput value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required aria-label="Название сервера" />
+            {t('servers.nameLabel')}
+            <GlassInput value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required aria-label={t('servers.serverNameLabel')} />
           </label>
           <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
-            Иконка (необязательно, png/jpeg/gif/webp)
+            {t('servers.iconOptional')}
             {/* Файловый контрол загрузки: GlassInput не умеет file — исключение с data-allow-raw. */}
             <input data-allow-raw
               type="file"
               accept="image/png,image/jpeg,image/gif,image/webp"
-              aria-label="Иконка сервера"
+              aria-label={t('servers.serverIconLabel')}
               onChange={(e) => setIcon(e.target.files?.[0] ?? null)}
             />
           </label>
@@ -72,9 +74,9 @@ export function ServerCreateDialog({ onCreated }: { onCreated?: (serverId: strin
             </p>
           ) : null}
           <GlassDialogFooter>
-            <GlassDialogClose variant="quiet" type="button">Отмена</GlassDialogClose>
+            <GlassDialogClose variant="quiet" type="button">{t('common.cancel')}</GlassDialogClose>
             <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={busy || !name.trim()}>
-              {busy ? 'Создаём…' : 'Создать'}
+              {busy ? t('common.creating') : t('servers.create')}
             </GlassButton>
           </GlassDialogFooter>
         </form>

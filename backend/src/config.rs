@@ -66,7 +66,7 @@ impl Config {
             total_quota,
             vapid_public: env_opt("VAPID_PUBLIC"),
             vapid_private: env_opt("VAPID_PRIVATE"),
-            backup_bucket: env_opt("BACKUP_BUCKET"),
+            backup_bucket: env_opt("BACKUP_BUCKET").or_else(|| env_opt("S3_BUCKET")),
             backup_age_recipient: env_opt("BACKUP_AGE_RECIPIENT"),
             backup_marker_path: env_or("BACKUP_MARKER_PATH", "/var/lib/lightcord/backup.ok"),
             use_presigned_fallback: env_or("USE_PRESIGNED_FALLBACK", "false").eq_ignore_ascii_case("true"),

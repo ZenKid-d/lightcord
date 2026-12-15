@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { useIsMobile } from './useBreakpoint'
 import { MobileNav, type MobileTab } from './MobileNav'
+import { useT } from '@/i18n'
+import { GlassButton } from '@/ui'
+import { useState } from 'react'
 import { Drawer } from './Drawer'
 
 // AppShell (§4.13 S6): desktop — рельса серверов | каналы | чат | участники;
@@ -26,22 +29,32 @@ const panel: React.CSSProperties = {
 }
 
 export function AppShell({ rail, channels, chat, members, voiceBar, mobileTab, onMobileTab, profileLink }: AppShellProps) {
+  const t = useT()
+  const [membersOpen, setMembersOpen] = useState(false)
   const isMobile = useIsMobile()
 
   if (isMobile) {
     return (
       <div style={{ height: '100dvh', display: 'flex', flexDirection: 'column' }}>
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{chat}</div>
+        <div style={{ padding: '6px 10px 0' }}>
+          <GlassButton size="sm" onClick={() => setMembersOpen(true)} aria-label={t('nav.members')} className="w-full">
+            {t('nav.members')}
+          </GlassButton>
+        </div>
+        <Drawer open={membersOpen} title={t('nav.members')} side="right" onClose={() => setMembersOpen(false)}>
+          {members}
+        </Drawer>
         {voiceBar}
         <MobileNav tab={mobileTab} onChange={onMobileTab} />
-        <Drawer open={mobileTab === 'servers'} title="Серверы" onClose={() => onMobileTab('channels')}>
+        <Drawer open={mobileTab === 'servers'} title={t('nav.servers')} onClose={() => onMobileTab('channels')}>
           {rail}
           {profileLink ? <div style={{ marginTop: 12 }}>{profileLink}</div> : null}
         </Drawer>
-        <Drawer open={mobileTab === 'channels'} title="Каналы" onClose={() => onMobileTab('servers')}>
+        <Drawer open={mobileTab === 'channels'} title={t('nav.channels')} onClose={() => onMobileTab('servers')}>
           {channels}
         </Drawer>
-        <Drawer open={mobileTab === 'profile'} title="Профиль" side="right" onClose={() => onMobileTab('channels')}>
+        <Drawer open={mobileTab === 'profile'} title={t('nav.profile')} side="right" onClose={() => onMobileTab('channels')}>
           {members}
           {profileLink ? <div style={{ marginTop: 12 }}>{profileLink}</div> : null}
         </Drawer>
@@ -52,10 +65,10 @@ export function AppShell({ rail, channels, chat, members, voiceBar, mobileTab, o
   return (
     <div style={{ height: '100dvh', display: 'grid', gridTemplateRows: '1fr auto', padding: 10, gap: 10, boxSizing: 'border-box' }}>
       <div style={{ display: 'grid', gridTemplateColumns: '72px 248px minmax(0,1fr) 240px', gap: 10, minHeight: 0, height: '100%' }}>
-        <div style={{ ...panel, overflowY: 'auto' }}>{rail}</div>
-        <div style={{ ...panel, overflowY: 'auto', padding: 10 }}>{channels}</div>
-        <div style={{ ...panel, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>{chat}</div>
-        <div style={{ ...panel, overflowY: 'auto', padding: 10 }}>{members}</div>
+        <div data-testid="server-rail" style={{ ...panel, overflowY: 'auto' }}>{rail}</div>
+        <div data-testid="channel-list" style={{ ...panel, overflowY: 'auto', padding: 10 }}>{channels}</div>
+        <div data-testid="chat-area" style={{ ...panel, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>{chat}</div>
+        <div data-testid="members-panel" style={{ ...panel, overflowY: 'auto', padding: 10 }}>{members}</div>
       </div>
       {voiceBar ? <div>{voiceBar}</div> : null}
     </div>

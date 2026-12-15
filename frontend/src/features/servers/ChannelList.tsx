@@ -2,13 +2,16 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '@/api/client'
 import type { ChannelSummary, MemberRole, MemberSummary } from '@/api/types'
 import { GlassBadge, GlassMenu, GlassMenuContent, GlassMenuItem, GlassMenuSeparator, GlassMenuTrigger, toastError, toastSuccess } from '@/ui'
+import { useT } from '@/i18n'
 import { deleteChannel } from './ChannelAdmin'
 
 // Список каналов сервера (S3): текстовые/голосовые секциями, бейджи unread/mentions из unreadStore,
 // меню канала (переименовать/удалить) только для админов — вызывает callback'и ShellPage.
 // PATCH /api/channels/{id} обрабатывается в ChannelAdmin (диалог переименования).
 
-export function ChannelList({
+export function ChannelList(props: Parameters<typeof ChannelListImpl>[0]) { return <ChannelListImpl {...props} /> }
+
+function ChannelListImpl({
   channels,
   activeChannelId,
   onSelect,
@@ -30,6 +33,7 @@ export function ChannelList({
   myVoiceChannelId?: string | null
 }) {
   void meId
+  const t = useT()
   const queryClient = useQueryClient()
   const text = channels.filter((c) => c.kind === 'text')
   const voice = channels.filter((c) => c.kind === 'voice')
@@ -37,10 +41,10 @@ export function ChannelList({
   const remove = useMutation({
     mutationFn: (ch: ChannelSummary) => api.del(`/api/channels/${ch.id}`),
     onSuccess: (_d, ch) => {
-      toastSuccess('Канал удалён')
+      toastSuccess(t('channels.channelDeleted'))
       void queryClient.invalidateQueries({ queryKey: ['channels', ch.server_id] })
     },
-    onError: (err) => toastError('Не удалось удалить канал', err instanceof ApiError ? err.message : undefined),
+    onError: (err) => toastError(t('channels.channelDeleteFailed'), err instanceof ApiError ? err.message : undefined),
   })
 
   const row = (c: ChannelSummary) => {
@@ -73,7 +77,7 @@ export function ChannelList({
             {c.kind === 'voice' ? '♪' : '#'}
           </span>
           {c.name}
-          {inVoice ? <span style={{ marginLeft: 6, color: 'var(--lc-accent)', fontSize: 11 }}>в канале</span> : null}
+          {inVoice ? <span style={{ marginLeft: 6, color: 'var(--lc-accent)', fontSize: 11 }}>{t('channels.inChannel')}</span> : null}
           {c.kind === 'voice' && occupants > 0 ? (
             <span style={{ marginLeft: 6, fontSize: 11, color: 'var(--lc-text-dim)' }}>{occupants}/6</span>
           ) : null}
@@ -84,21 +88,21 @@ export function ChannelList({
         ) : null}
         {isAdmin ? (
           <GlassMenu>
-            <GlassMenuTrigger aria-label={`Действия для канала ${c.name}`} className="h-8 px-3 text-[13px]">
+            <GlassMenuTrigger aria-label={t('channels.channelActions', { name: c.name })} className="h-8 px-3 text-[13px]">
               ⋯
             </GlassMenuTrigger>
             <GlassMenuContent align="end">
-              <GlassMenuItem onSelect={() => onRename(c)}>Переименовать</GlassMenuItem>
+              <GlassMenuItem onSelect={() => onRename(c)}>{t('channels.rename')}</GlassMenuItem>
               <GlassMenuSeparator />
               <GlassMenuItem
                 destructive
                 onSelect={() => {
-                  if (window.confirm(`Удалить канал «${c.name}»? Сообщения в нём будут потеряны.`)) {
+                  if (window.confirm(t('channels.deleteConfirm', { name: c.name }))) {
                     remove.mutate(c)
                   }
                 }}
               >
-                Удалить канал
+                {t('channels.deleteChannel')}
               </GlassMenuItem>
             </GlassMenuContent>
           </GlassMenu>
@@ -108,20 +112,20 @@ export function ChannelList({
   }
 
   return (
-    <div style={{ display: 'grid', gap: 14 }}>
-      <section aria-label="Текстовые каналы">
+    <div data-testid="channel-list" style={{ display: 'grid', gap: 14 }}>
+      <section aria-label={t('channels.textChannels')}>
         <h3 style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--lc-text-dim)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-          Текстовые
+          {t('channels.text')}
         </h3>
         <div style={{ display: 'grid', gap: 2 }}>{text.map(row)}</div>
-        {text.length === 0 ? <p style={{ fontSize: 13, color: 'var(--lc-text-dim)' }}>Нет текстовых каналов</p> : null}
+        {text.length === 0 ? <p style={{ fontSize: 13, color: 'var(--lc-text-dim)' }}>{t('channels.noText')}</p> : null}
       </section>
-      <section aria-label="Голосовые каналы">
+      <section aria-label={t('channels.voiceChannels')}>
         <h3 style={{ margin: '0 0 6px', fontSize: 12, color: 'var(--lc-text-dim)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-          Голосовые
+          {t('channels.voice')}
         </h3>
         <div style={{ display: 'grid', gap: 2 }}>{voice.map(row)}</div>
-        {voice.length === 0 ? <p style={{ fontSize: 13, color: 'var(--lc-text-dim)' }}>Нет голосовых каналов</p> : null}
+        {voice.length === 0 ? <p style={{ fontSize: 13, color: 'var(--lc-text-dim)' }}>{t('channels.noVoice')}</p> : null}
       </section>
     </div>
   )

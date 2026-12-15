@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/api/client'
 import type { MessageSummary } from '@/api/types'
 import { GlassButton, GlassSearch } from '@/ui'
+import { useLocale } from '@/i18n'
 
 // Поиск сообщений (AC-17): GET /api/search?q=&scope=.
 // Scope: по умолчанию все доступные каналы+DM; scope=server:{id} / scope=dm:{id}.
@@ -27,6 +28,7 @@ export function SearchDialog({
   onJump: (hit: SearchHit) => void
   onClose: () => void
 }) {
+  const { t, locale } = useLocale()
   const [query, setQuery] = useState('')
   const trimmed = query.trim()
 
@@ -46,7 +48,7 @@ export function SearchDialog({
       (searchQuery.data ?? []).map((m) => ({
         value: m.id,
         label: m.content.slice(0, 80),
-        description: `${m.author_nickname} · ${new Date(m.created_at).toLocaleString('ru-RU')}`,
+        description: `${m.author_nickname} · ${new Date(m.created_at).toLocaleString(locale)}`,
         keywords: [m.author_nickname],
       })),
     [searchQuery.data],
@@ -57,17 +59,17 @@ export function SearchDialog({
   return (
     <div style={{ display: 'grid', gap: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-        <GlassButton size="sm" onClick={onClose} aria-label="Закрыть поиск">
-          Закрыть
+        <GlassButton size="sm" onClick={onClose} aria-label={t('search.closeLabel')}>
+          {t('search.close')}
         </GlassButton>
       </div>
       <GlassSearch
-        label="Поиск сообщений"
-        placeholder="Поиск по сообщениям…"
+        label={t('search.label')}
+        placeholder={t('search.placeholder')}
         layers={[
           {
             value: 'all',
-            label: 'Сообщения',
+            label: t('search.layerMessages'),
             icon: <span aria-hidden>⌕</span>,
             items,
           },
@@ -77,11 +79,11 @@ export function SearchDialog({
           const hit = byId.get(item.value)
           if (hit) onJump(hit)
         }}
-        empty={trimmed.length >= 2 && !searchQuery.isLoading ? 'Ничего не найдено' : 'Введите минимум 2 символа'}
+        empty={trimmed.length >= 2 && !searchQuery.isLoading ? t('search.emptyNone') : t('search.emptySearching')}
       />
       {searchQuery.isError ? (
         <p role="alert" style={{ margin: 0, color: 'var(--lc-danger)', fontSize: 13 }}>
-          Не удалось выполнить поиск.
+          {t('search.failed')}
         </p>
       ) : null}
       <div style={{ display: 'grid', gap: 2 }}>
@@ -102,7 +104,7 @@ export function SearchDialog({
             }}
           >
             <strong>{m.author_nickname}</strong>{' '}
-            <span style={{ color: 'var(--lc-text-dim)' }}>{new Date(m.created_at).toLocaleString('ru-RU')}</span>
+            <span style={{ color: 'var(--lc-text-dim)' }}>{new Date(m.created_at).toLocaleString(locale)}</span>
             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.content}</div>
           </button>
         ))}

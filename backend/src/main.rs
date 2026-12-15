@@ -57,18 +57,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("rejected {id}");
         }
         Some(Commands::Backup) => {
-            eprintln!("backup subcommand lands in S6 (plan 4.8); marker contract frozen");
-            std::process::exit(2);
+            let streams = std::sync::Arc::new(lightcord::ws::streams::StreamRegistry::new());
+            let hub = lightcord::ws::hub::spawn_hub(pool.clone(), streams.clone());
+            let state = lightcord::AppState::new(pool.clone(), config.clone(), hub,
+                std::sync::Arc::new(lightcord::accounts::presence::PresenceTracker::new()), streams);
+            // NOTE: spawn_hub above is only used to satisfy AppState; backup path never calls it.
+            if let Err(e) = lightcord::backup::run_backup(&state).await {
+                eprintln!("backup failed: {e}");
+                std::process::exit(1);
+            }
         }
         Some(Commands::BackupStatus) => {
-            let path = &config.backup_marker_path;
-            match std::fs::read_to_string(path) {
-                Ok(s) => {
-                    println!("{s}");
-                    // staleness check done by check.sh via mtime; keep exit 0 when marker exists
-                }
-                Err(_) => {
-                    eprintln!("no backup marker at {path}");
+            match lightcord::backup::backup_status(&config) {
+                Ok(()) => {}
+                Err(e) => {
+                    eprintln!("backup-status: {e}");
                     std::process::exit(1);
                 }
             }

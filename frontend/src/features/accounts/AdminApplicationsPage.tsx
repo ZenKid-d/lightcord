@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom'
 import { api, ApiError } from '@/api/client'
 import type { RegistrationApplication } from '@/api/types'
 import { GlassButton, GlassCard, toastError, toastSuccess } from '@/ui'
+import { useLocale } from '@/i18n'
 
 // Админка владельца инстанса: заявки на регистрацию (pending), approve/reject.
 // Доступна только владельцу (RequireOwner на маршруте + проверка на бэкенде).
 const cardStyle: React.CSSProperties = { maxWidth: 640, width: '100%', padding: 28 }
 
 export function AdminApplicationsPage() {
+  const { t, locale } = useLocale()
   const queryClient = useQueryClient()
   const query = useQuery<RegistrationApplication[]>({
     queryKey: ['admin-applications'],
@@ -20,10 +22,10 @@ export function AdminApplicationsPage() {
       api.post(`/api/admin/applications/${id}/${action}`),
     onSuccess: (_data, vars) => {
       void queryClient.invalidateQueries({ queryKey: ['admin-applications'] })
-      toastSuccess(vars.action === 'approve' ? 'Заявка одобрена' : 'Заявка отклонена')
+      toastSuccess(vars.action === 'approve' ? t('adminApplications.approved') : t('adminApplications.rejected'))
     },
     onError: (err) => {
-      toastError('Не удалось обработать заявку', err instanceof ApiError ? err.message : undefined)
+      toastError(t('adminApplications.processFailed'), err instanceof ApiError ? err.message : undefined)
     },
   })
 
@@ -31,19 +33,19 @@ export function AdminApplicationsPage() {
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <GlassCard className="w-full" >
         <div style={cardStyle}>
-          <h1 style={{ margin: '0 0 8px', fontSize: 20 }}>Заявки на регистрацию</h1>
+          <h1 style={{ margin: '0 0 8px', fontSize: 20 }}>{t('adminApplications.title')}</h1>
           <p style={{ margin: '0 0 16px', color: 'var(--lc-text-dim)', fontSize: 13 }}>
-            Только владелец инстанса подтверждает и отклоняет заявки.
+            {t('adminApplications.subtitle')}
           </p>
 
           {query.isLoading ? (
-            <p style={{ color: 'var(--lc-text-dim)', fontSize: 14 }}>Загружаем…</p>
+            <p style={{ color: 'var(--lc-text-dim)', fontSize: 14 }}>{t('common.loading')}</p>
           ) : query.isError ? (
             <p role="alert" style={{ color: 'var(--lc-danger)', fontSize: 14 }}>
-              Не удалось загрузить заявки.
+              {t('adminApplications.loadFailed')}
             </p>
           ) : (query.data?.length ?? 0) === 0 ? (
-            <p style={{ color: 'var(--lc-text-dim)', fontSize: 14 }}>Новых заявок нет.</p>
+            <p style={{ color: 'var(--lc-text-dim)', fontSize: 14 }}>{t('adminApplications.empty')}</p>
           ) : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 10 }}>
               {query.data!.map((app) => (
@@ -63,7 +65,7 @@ export function AdminApplicationsPage() {
                   <div style={{ display: 'grid', gap: 2, minWidth: 0 }}>
                     <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>{app.nickname}</span>
                     <span style={{ fontSize: 13, color: 'var(--lc-text-dim)' }}>
-                      {app.email} · {new Date(app.created_at).toLocaleString('ru-RU')}
+                      {app.email} · {new Date(app.created_at).toLocaleString(locale)}
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
@@ -74,7 +76,7 @@ export function AdminApplicationsPage() {
                       disabled={decide.isPending}
                       onClick={() => decide.mutate({ id: app.id, action: 'approve' })}
                     >
-                      Одобрить
+                      {t('adminApplications.approve')}
                     </GlassButton>
                     <GlassButton
                       size="sm"
@@ -83,7 +85,7 @@ export function AdminApplicationsPage() {
                       disabled={decide.isPending}
                       onClick={() => decide.mutate({ id: app.id, action: 'reject' })}
                     >
-                      Отклонить
+                      {t('adminApplications.reject')}
                     </GlassButton>
                   </div>
                 </li>
@@ -93,7 +95,7 @@ export function AdminApplicationsPage() {
 
           <p style={{ marginTop: 20, fontSize: 13 }}>
             <Link to="/" style={{ color: 'var(--lc-accent)' }}>
-              ← К чату
+              {t('common.toChat')}
             </Link>
           </p>
         </div>

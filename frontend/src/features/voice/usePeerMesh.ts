@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '@/api/client'
 import { onWsFrame, useWsStore } from '@/api/ws'
 import { useSessionStore } from '@/state/sessionStore'
+import { translate } from '@/i18n'
+import { getCurrentLang } from '@/i18n/currentLang'
 import { useVoiceStore } from '@/state/voiceStore'
 import {
   isPolitePeer,
@@ -291,8 +293,8 @@ export function usePeerMesh(): PeerMeshHandle {
   return { localStream, remoteStreams: remoteStreamsRef.current, join, leave, setMutedTrack }
 }
 
-// Тихий помощник для Ban/error тостов с русским текстом (без сырого кода).
+// Тихий помощник для тостов ошибок голоса (без сырого кода); текст — через i18n.
 export function voiceErrorText(err: unknown): string {
   if (err instanceof ApiError) return err.message
-  return 'Не удалось подключиться к голосовому каналу'
+  return translate(getCurrentLang(), 'voice.connectFailed')
 }

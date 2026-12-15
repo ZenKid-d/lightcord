@@ -1,4 +1,5 @@
 import type { ServerSummary } from '@/api/types'
+import { useT } from '@/i18n'
 
 // Левая рельса серверов (S3 наполнит данными; здесь — типизированный скелет).
 // Панели — обычные элементы, стекло — только у контролов (правила layout.md).
@@ -11,8 +12,9 @@ export interface ServerRailProps {
 }
 
 export function ServerRail({ servers, activeServerId, onSelect, onCreate }: ServerRailProps) {
+  const t = useT()
   return (
-    <nav aria-label="Серверы" style={{ display: 'grid', gap: 8, justifyItems: 'center', padding: 8 }}>
+    <nav aria-label={t('servers.railLabel')} data-testid="server-rail" style={{ display: 'grid', gap: 8, justifyItems: 'center', padding: 8 }}>
       {servers.map((s) => {
         const active = s.id === activeServerId
         return (
@@ -43,7 +45,7 @@ export function ServerRail({ servers, activeServerId, onSelect, onCreate }: Serv
           </button>
           {s.unread_mentions > 0 ? (
             <span
-              aria-label={`Упоминаний: ${s.unread_mentions}`}
+              aria-label={t('servers.mentionsBadge', { count: s.unread_mentions })}
               style={{
                 position: 'absolute',
                 right: -4,
@@ -69,7 +71,7 @@ export function ServerRail({ servers, activeServerId, onSelect, onCreate }: Serv
       <button data-allow-raw
         type="button"
         onClick={onCreate}
-        aria-label="Создать сервер"
+        aria-label={t('servers.create')}
         style={{
           width: 48,
           height: 48,

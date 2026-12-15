@@ -1,4 +1,6 @@
 {$YC_SG_NAME} {
+	@binary path /api/attachments/* /api/users/*/avatar /api/servers/*/icon
+	encode @binary off
 	encode zstd gzip
 	request_body /api/* {
 		max_size 55MB
@@ -7,11 +9,13 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 	}
-	handle /api/* {
-		reverse_proxy app:8080 {
-			header_up X-Forwarded-For {remote_host}
-			header_up X-Real-IP {remote_host}
-		}
+	reverse_proxy /api/* app:8080 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
+	}
+	reverse_proxy /ws app:8080 {
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Real-IP {remote_host}
 	}
 	handle {
 		try_files {path} /index.html

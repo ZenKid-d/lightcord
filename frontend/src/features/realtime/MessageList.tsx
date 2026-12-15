@@ -5,6 +5,7 @@ import type { MessageSummary } from '@/api/types'
 import { useRealtimeStore } from '@/state/realtimeStore'
 import { useWsStore } from '@/api/ws'
 import { GlassButton, toastError } from '@/ui'
+import { useLocale } from '@/i18n'
 
 const EMOJI_PICKER = ['👍', '👍🏽', '❤️', '🔥', '😂', '👀', '🇷🇺', '👨‍👩‍👧']
 
@@ -50,16 +51,17 @@ export function renderContent(content: string, mentions: string[]) {
   })
 }
 
-function formatTime(iso: string): string {
+function formatTime(iso: string, locale: string): string {
   const d = new Date(iso)
   const now = new Date()
   const sameDay = d.toDateString() === now.toDateString()
   return sameDay
-    ? d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
-    : d.toLocaleString('ru-RU', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+    ? d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleString(locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
 export function MessageList({ channelId, dmThreadId, scope, meId, canDeleteOthers = false, highlightMessageId }: MessageListProps) {
+  const { t, locale } = useLocale()
   const byScope = useRealtimeStore((s) => s.byScope)
   const hydrate = useRealtimeStore((s) => s.hydrate)
   const needsResync = useRealtimeStore((s) => s.needsResync)
@@ -88,7 +90,7 @@ export function MessageList({ channelId, dmThreadId, scope, meId, canDeleteOther
       const all = [...page.messages, ...messages]
       hydrate(scope, all)
     } catch {
-      toastError('Не удалось загрузить более ранние сообщения')
+      toastError(t('messages.loadOlderFailed'))
     }
   }
 
@@ -140,13 +142,13 @@ export function MessageList({ channelId, dmThreadId, scope, meId, canDeleteOther
     el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [highlightMessageId, messages.length])
 
-  if (query.isLoading) return <p style={{ color: 'var(--lc-text-dim)', fontSize: 14 }}>Загружаем сообщения…</p>
+  if (query.isLoading) return <p style={{ color: 'var(--lc-text-dim)', fontSize: 14 }}>{t('messages.loading')}</p>
   if (query.isError) {
     return (
       <div style={{ display: 'grid', gap: 8 }}>
-        <p style={{ color: 'var(--lc-danger)', fontSize: 14 }}>Не удалось загрузить сообщения.</p>
+        <p style={{ color: 'var(--lc-danger)', fontSize: 14 }}>{t('messages.loadFailed')}</p>
         <GlassButton size="sm" onClick={() => void query.refetch()}>
-          Повторить
+          {t('common.retry')}
         </GlassButton>
       </div>
     )
@@ -156,7 +158,7 @@ export function MessageList({ channelId, dmThreadId, scope, meId, canDeleteOther
     <div style={{ display: 'grid', gap: 10 }}>
       <div ref={topSentinelRef} aria-hidden style={{ height: 1 }} />
       {messages.length === 0 ? (
-        <p style={{ color: 'var(--lc-text-dim)', fontSize: 14 }}>Сообщений пока нет. Напишите первое.</p>
+        <p style={{ color: 'var(--lc-text-dim)', fontSize: 14 }}>{t('messages.empty')}</p>
       ) : null}
       {messages.map((m) => (
         <MessageRow
@@ -168,6 +170,8 @@ export function MessageList({ channelId, dmThreadId, scope, meId, canDeleteOther
           dmThreadId={dmThreadId ?? null}
           highlighted={highlightMessageId === m.id}
           queryKey={queryKey}
+          t={t}
+          locale={locale}
         />
       ))}
       <div ref={bottomRef} />
@@ -183,6 +187,8 @@ function MessageRow({
   dmThreadId,
   highlighted,
   queryKey,
+  t,
+  locale,
 }: {
   message: MessageSummary
   meId: string | null
@@ -191,6 +197,8 @@ function MessageRow({
   dmThreadId: string | null
   highlighted: boolean
   queryKey: unknown[]
+  t: (path: string, params?: Record<string, string | number>) => string
+  locale: string
 }) {
   const queryClient = useQueryClient()
   const mine = Boolean(meId && m.author_id === meId)
@@ -203,17 +211,17 @@ function MessageRow({
         await api.put(`/api/messages/${m.id}/reactions/${encodeURIComponent(emoji)}`)
       }
     } catch {
-      toastError('Не удалось поставить реакцию')
+      toastError(t('messages.reactionFailed'))
     }
     void queryClient.invalidateQueries({ queryKey })
   }
 
   const remove = async () => {
-    if (!window.confirm('Удалить сообщение?')) return
+    if (!window.confirm(t('messages.deleteConfirm'))) return
     try {
       await api.del(`/api/messages/${m.id}`)
     } catch {
-      toastError('Не удалось удалить сообщение')
+      toastError(t('messages.deleteFailed'))
     }
     void queryClient.invalidateQueries({ queryKey })
   }
@@ -232,15 +240,15 @@ function MessageRow({
       <div style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap' }}>
         <strong style={{ fontSize: 14 }}>{m.author_nickname}</strong>
         <time style={{ fontSize: 11, color: 'var(--lc-text-dim)' }} dateTime={m.created_at}>
-          {formatTime(m.created_at)}
+          {formatTime(m.created_at, locale)}
         </time>
-        {m.edited_at ? <span style={{ fontSize: 11, color: 'var(--lc-text-dim)' }}>(изменено)</span> : null}
+        {m.edited_at ? <span style={{ fontSize: 11, color: 'var(--lc-text-dim)' }}>{t('messages.edited')}</span> : null}
         {mine ? (
-          <InlineEditor message={m} queryKey={queryKey} />
+          <InlineEditor message={m} queryKey={queryKey} t={t} />
         ) : null}
         {mine || canDeleteOthers ? (
-          <GlassButton size="sm" onClick={() => void remove()} aria-label="Удалить сообщение">
-            Удалить
+          <GlassButton size="sm" onClick={() => void remove()} aria-label={t('messages.deleteConfirm')}>
+            {t('messages.delete')}
           </GlassButton>
         ) : null}
       </div>
@@ -261,7 +269,7 @@ function MessageRow({
               </a>
             ) : (
               <a key={a.id} href={a.url} style={{ color: 'var(--lc-accent)', fontSize: 13 }}>
-                {a.file_name} ({Math.max(1, Math.round(a.size_bytes / 1024))} КБ)
+                {a.file_name} ({new Intl.NumberFormat(locale).format(Math.max(1, Math.round(a.size_bytes / 1024)))} {t('messages.kb')})
               </a>
             ),
           )}
@@ -287,24 +295,24 @@ function MessageRow({
             {emoji} {count}
           </button>
         ))}
-        <ReactionPicker onPick={(emoji) => void toggleReaction(emoji)} messageId={m.id} />
+        <ReactionPicker onPick={(emoji) => void toggleReaction(emoji)} messageId={m.id} t={t} />
         <span style={{ fontSize: 11, color: 'var(--lc-text-dim)' }}>
-          канал: {channelId ?? ''} dm: {dmThreadId ?? ''}
+          {t('messages.channelDebug', { channelId: channelId ?? '', dmThreadId: dmThreadId ?? '' })}
         </span>
       </div>
     </article>
   )
 }
 
-function InlineEditor({ message, queryKey }: { message: MessageSummary; queryKey: unknown[] }) {
+function InlineEditor({ message, queryKey, t }: { message: MessageSummary; queryKey: unknown[]; t: (path: string, params?: Record<string, string | number>) => string }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = React.useState(false)
   const [value, setValue] = React.useState(message.content)
 
   if (!editing) {
     return (
-      <GlassButton size="sm" onClick={() => { setValue(message.content); setEditing(true) }} aria-label="Редактировать сообщение">
-        Изменить
+      <GlassButton size="sm" onClick={() => { setValue(message.content); setEditing(true) }} aria-label={t('messages.editLabel')}>
+        {t('messages.edit')}
       </GlassButton>
     )
   }
@@ -318,33 +326,33 @@ function InlineEditor({ message, queryKey }: { message: MessageSummary; queryKey
           setEditing(false)
           void queryClient.invalidateQueries({ queryKey })
         } catch {
-          toastError('Не удалось отредактировать сообщение')
+          toastError(t('messages.editFailed'))
         }
       }}
     >
       <input data-allow-raw
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        aria-label="Текст сообщения"
+        aria-label={t('messages.messageTextLabel')}
         style={{ flex: 1, minWidth: 160, padding: '6px 10px', borderRadius: 10, background: 'var(--lc-panel-strong)', color: 'var(--lc-text)', border: '1px solid var(--lc-border)' }}
       />
-      <GlassButton size="sm" type="submit">Сохранить</GlassButton>
-      <GlassButton size="sm" type="button" onClick={() => setEditing(false)}>Отмена</GlassButton>
+      <GlassButton size="sm" type="submit">{t('messages.save')}</GlassButton>
+      <GlassButton size="sm" type="button" onClick={() => setEditing(false)}>{t('common.cancel')}</GlassButton>
     </form>
   )
 }
 
-function ReactionPicker({ onPick, messageId }: { onPick: (emoji: string) => void; messageId: string }) {
+function ReactionPicker({ onPick, messageId, t }: { onPick: (emoji: string) => void; messageId: string; t: (path: string, params?: Record<string, string | number>) => string }) {
   const [open, setOpen] = React.useState(false)
   if (!open) {
     return (
-      <GlassButton size="sm" onClick={() => setOpen(true)} aria-label={`Добавить реакцию к сообщению ${messageId.slice(0, 6)}`}>
-        + Реакция
+      <GlassButton size="sm" onClick={() => setOpen(true)} aria-label={t('messages.addReactionLabel', { id: messageId.slice(0, 6) })}>
+        {t('messages.addReaction')}
       </GlassButton>
     )
   }
   return (
-    <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }} role="group" aria-label="Выбор реакции">
+    <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap' }} role="group" aria-label={t('messages.pickReaction')}>
       {EMOJI_PICKER.map((emoji) => (
         <button data-allow-raw
           key={emoji}

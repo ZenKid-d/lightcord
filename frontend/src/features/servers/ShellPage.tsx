@@ -20,7 +20,8 @@ import { ensureVoiceWired, useVoiceStore } from '@/state/voiceStore'
 import { AppShell } from '@/shell/AppShell'
 import type { MobileTab } from '@/shell/MobileNav'
 import { Link } from 'react-router-dom'
-import { GlassButton, toastSuccess } from '@/ui'
+import { GlassButton, toastError, toastSuccess } from '@/ui'
+import { useT } from '@/i18n'
 import { useSessionStore } from '@/state/sessionStore'
 import { useUnreadStore, normalizeUnreadResponse } from '@/state/unreadStore'
 import { scopeKey } from '@/state/realtimeStore'
@@ -35,6 +36,7 @@ import { scopeKey } from '@/state/realtimeStore'
 type View = { kind: 'channel'; channelId: string } | { kind: 'dm'; dmId: string; peer: PublicUser } | { kind: 'none' }
 
 export function ShellPage() {
+  const t = useT()
   const me = useSessionStore((s) => s.me)
   const meId = me?.id ?? null
   const queryClient = useQueryClient()
@@ -105,7 +107,7 @@ export function ShellPage() {
         void queryClient.invalidateQueries({ queryKey: ['channels', effectiveServerId] })
       }
       if (frame.type === 'membership.revoked') {
-        toastSuccess('Доступ к серверу изменён')
+        toastSuccess(t('servers.accessChanged'))
         void queryClient.invalidateQueries({ queryKey: ['servers'] })
         void queryClient.invalidateQueries({ queryKey: ['members', effectiveServerId] })
         void queryClient.invalidateQueries({ queryKey: ['channels', effectiveServerId] })
@@ -151,7 +153,7 @@ export function ShellPage() {
         openDm(thread.id, thread.peer)
         void queryClient.invalidateQueries({ queryKey: ['dms'] })
       } catch {
-        toastSuccess('Не удалось открыть диалог')
+        toastError(t('servers.dmOpenFailed'))
       }
     })()
   }
@@ -174,11 +176,11 @@ export function ShellPage() {
   const profileLink = (
     <div style={{ display: 'grid', gap: 8 }}>
       <Link to="/profile" style={{ textDecoration: 'none' }}>
-        <GlassButton size="sm">Профиль{me ? ` · ${me.nickname}` : ''}</GlassButton>
+        <GlassButton size="sm">{t('servers.profile')}{me ? ` · ${me.nickname}` : ''}</GlassButton>
       </Link>
       {me?.is_instance_owner ? (
         <Link to="/admin/applications" style={{ textDecoration: 'none' }}>
-          <GlassButton size="sm">Заявки на регистрацию</GlassButton>
+          <GlassButton size="sm">{t('servers.registrationApps')}</GlassButton>
         </Link>
       ) : null}
     </div>
@@ -255,7 +257,7 @@ export function ShellPage() {
           </div>
         </>
       ) : (
-        <p style={{ color: 'var(--lc-text-dim)', fontSize: 13 }}>Сначала создайте сервер или примите приглашение.</p>
+        <p style={{ color: 'var(--lc-text-dim)', fontSize: 13 }}>{t('servers.pickServerFirst')}</p>
       )}
       <div style={{ borderTop: '1px solid var(--lc-border)', paddingTop: 10 }}>
         <DmPanel activeDmId={view.kind === 'dm' ? view.dmId : null} onSelect={openDm} />
@@ -272,8 +274,8 @@ export function ShellPage() {
             ? view.peer.nickname
             : activeServer?.name ?? 'LightCord'}
       </strong>
-      <GlassButton size="sm" onClick={() => setSearchOpen((v) => !v)} aria-label="Поиск сообщений">
-        Поиск
+      <GlassButton size="sm" onClick={() => setSearchOpen((v) => !v)} aria-label={t('servers.searchMessagesLabel')}>
+        {t('servers.search')}
       </GlassButton>
     </div>
   )
@@ -321,7 +323,7 @@ export function ShellPage() {
           </div>
         </>
       ) : (
-        <div style={{ padding: 20, color: 'var(--lc-text-dim)' }}>Выберите канал или диалог слева.</div>
+        <div style={{ padding: 20, color: 'var(--lc-text-dim)' }}>{t('servers.chooseChannelOrDm')}</div>
       )}
     </>
   )

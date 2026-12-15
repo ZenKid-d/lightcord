@@ -20,7 +20,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let hub = lightcord::ws::hub::spawn_hub(pool.clone(), streams.clone());
             let presence = hub.presence.clone();
             lightcord::accounts::expiry::spawn_expiry_jobs(pool.clone());
+            // storage_gc needs AppState; spawn after state built below (placeholder replaced there).
             let state = lightcord::AppState::new(pool, config.clone(), hub, presence, streams);
+            lightcord::storage_gc::spawn_storage_gc(state.clone());
             let app = lightcord::http::build_router().with_state(state);
             let listener = tokio::net::TcpListener::bind(&config.bind_addr).await?;
             let addr = listener.local_addr()?;

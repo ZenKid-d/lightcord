@@ -77,6 +77,28 @@ impl HubHandle {
     pub async fn broadcast(&self, topic_key: &str, frame: ServerFrame) {
         let _ = self.tx.send(HubCommand::Broadcast { topic_key: topic_key.to_string(), frame });
     }
+    pub async fn send_to_user(&self, user_id: Uuid, frame: ServerFrame) {
+        let _ = self.tx.send(HubCommand::SendToUser { user_id, frame });
+    }
+    /// Revoke one user from a server (kick/ban/leave single-target path, plan 4.9 table).
+    pub async fn revoke_user(&self, user_id: Uuid, server_id: Uuid) {
+        self.streams.cancel_user_server(user_id, server_id);
+        let _ = self.tx.send(HubCommand::RevokeUserServer { user_id, server_id });
+    }
+    /// Revoke ALL members of a server (server.delete): caller passes member ids snapshot.
+    pub async fn revoke_server_all(&self, server_id: Uuid, member_ids: &[Uuid]) {
+        self.streams.cancel_server(server_id);
+        for uid in member_ids {
+            self.revoke_user_server(*uid, server_id).await;
+        }
+    }
+    /// Visible-connection check for push rule (plan 4.10): no visible=true conn -> push allowed.
+    /// Hub has no query channel; handlers use a conservative DB-side approximation via
+    /// presence tracker (connection_count>0 means live WS). Visibility is refined by caller
+    /// via broadcast-time checks in push::send; this helper is kept for future query channel.
+    pub fn has_live_connection(&self, user_id: Uuid) -> bool {
+        self.presence.connection_count(user_id) > 0
+    }
 }
 
 pub fn spawn_hub(pool: PgPool, streams: SharedStreams) -> HubHandle {
@@ -137,13 +159,15 @@ pub fn spawn_hub(pool: PgPool, streams: SharedStreams) -> HubHandle {
                             // cancel streams immediately (even before actor processing completes next tick)
                             streams.cancel_user_server(user_id, server_id);
                             for c in conns.values_mut().filter(|c| c.info.user_id == user_id) {
+                                // Superset (plan 4.9 alignment): actor has no DB to map Channel->Server.
+                                // Drop Server{server} + ALL Channel/Voice topics of this user and cancel streams;
+                                // heartbeat batch recheck is the precise backstop. Rejoining re-subscribes.
                                 let keys: Vec<String> = c.topic_objs.iter()
                                     .filter(|(_, t)| matches!(t, Topic::Server { id } if *id == server_id)
+                                        || matches!(t, Topic::Channel { .. })
                                         || matches!(t, Topic::Voice { .. }))
                                     .map(|(k, _)| k.clone())
                                     .collect();
-                                // Channel topics: resolved by stored server context in topic_objs values is limited;
-                                // simplest correct superset handled by heartbeat batch recheck (25s) for Channel keys.
                                 for k in keys {
                                     c.subs.remove(&k);
                                     c.topic_objs.remove(&k);
@@ -268,52 +292,6 @@ pub async fn membership_still_valid(pool: &PgPool, user_id: Uuid, topic: &Topic)
             .bind(channel_id).bind(user_id).fetch_optional(pool).await.ok().flatten().is_some()
         }
     }
-}
-
-/// Bridge between a live axum WebSocket and the hub actor. Runs until socket closes.
-pub async fn bridge_socket(
-    mut socket: WebSocket,
-    info: ConnInfo,
-    hub_tx: mpsc::UnboundedSender<HubCommand>,
-    mut from_hub: mpsc::UnboundedReceiver<ServerFrame>,
-    pool: PgPool,
-) {
-    let conn_id = info.conn_id;
-    let user_id = info.user_id;
-    let _ = hub_tx.send(HubCommand::Register { conn: info.clone(), tx: {
-        // We bridge via a forwarded mpsc below; register with a dummy sender replaced by forward task.
-        // To keep the actor simple we use a dedicated forwarding channel created by caller instead:
-        // here we create one and spawn its forwarder to the socket writer through `sock_tx`.
-        // NOTE: this path is replaced by run_socket() below; bridge_socket kept for S5 reuse.
-        let (tx, _rx) = mpsc::unbounded_channel::<ServerFrame>();
-        tx
-    }});
-    // Minimal loop: read client frames, handle sub/unsub/activity/visibility.
-    loop {
-        tokio::select! {
-            msg = socket.recv() => {
-                match msg {
-                    Some(Ok(Message::Text(text))) => {
-                        handle_client_text(&text, conn_id, user_id, &pool, &hub_tx).await;
-                    }
-                    Some(Ok(Message::Ping(p))) => { let _ = socket.send(Message::Pong(p)).await; }
-                    Some(Ok(Message::Close(_))) | None => break,
-                    Some(Err(_)) => break,
-                    Some(Ok(_)) => {}
-                }
-            }
-            frame = from_hub.recv() => {
-                match frame {
-                    Some(f) => {
-                        let s = serde_json::to_string(&f).unwrap_or_default();
-                        if socket.send(Message::Text(s.into())).await.is_err() { break; }
-                    }
-                    None => break,
-                }
-            }
-        }
-    }
-    let _ = hub_tx.send(HubCommand::Unregister { conn_id });
 }
 
 async fn handle_client_text(

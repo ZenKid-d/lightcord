@@ -4,7 +4,7 @@ import { GlassToaster, toast } from '@/components/liquid-glass/glass-toast'
 import { useT } from '@/i18n'
 
 export { GlassToaster, toast }
-export { GlassButton, GlassTabs, GlassCard, GlassBadge, GlassSlideToConfirm } from '@/components/liquid-glass'
+export { GlassButton, GlassTabs, GlassCard, GlassBadge, GlassSlideToConfirm, GlassActionButton } from '@/components/liquid-glass'
 export {
   GlassDialog,
   GlassDialogTrigger,

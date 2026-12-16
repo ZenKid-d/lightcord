@@ -1,7 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { GlassToaster } from '@/ui'
 import { useT } from '@/i18n'
-import { LangSwitcher } from '@/i18n/LangSwitcher'
 import { RequireAuth, RequireOwner } from './guards'
 import { useInviteEntry, useMe, useWsLifecycle } from './session'
 import { LoginPage } from '@/features/accounts/LoginPage'
@@ -30,9 +29,6 @@ export default function App() {
   return (
     <BrowserRouter>
       <GlassToaster aria-label={t('common.notifications')} />
-      <div style={{ position: 'fixed', top: 10, right: 10, zIndex: 60 }}>
-        <LangSwitcher />
-      </div>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />

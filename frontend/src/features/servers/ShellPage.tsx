@@ -22,6 +22,7 @@ import type { MobileTab } from '@/shell/MobileNav'
 import { Link } from 'react-router-dom'
 import { GlassButton, toastError, toastSuccess } from '@/ui'
 import { useT } from '@/i18n'
+import { LangSwitcher } from '@/i18n/LangSwitcher'
 import { useSessionStore } from '@/state/sessionStore'
 import { useUnreadStore, normalizeUnreadResponse } from '@/state/unreadStore'
 import { scopeKey } from '@/state/realtimeStore'
@@ -175,6 +176,7 @@ export function ShellPage() {
 
   const profileLink = (
     <div style={{ display: 'grid', gap: 8 }}>
+      <LangSwitcher />
       <Link to="/profile" style={{ textDecoration: 'none' }}>
         <GlassButton size="sm">{t('servers.profile')}{me ? ` · ${me.nickname}` : ''}</GlassButton>
       </Link>
@@ -196,7 +198,6 @@ export function ShellPage() {
           setActiveChannelId(null)
           setView({ kind: 'none' })
         }}
-        onCreate={() => undefined}
       />
       <div style={{ padding: '0 8px 8px' }}>
         <ServerCreateDialog
@@ -277,6 +278,9 @@ export function ShellPage() {
       <GlassButton size="sm" onClick={() => setSearchOpen((v) => !v)} aria-label={t('servers.searchMessagesLabel')}>
         {t('servers.search')}
       </GlassButton>
+      <div className="hidden md:block">
+        <LangSwitcher />
+      </div>
     </div>
   )
 

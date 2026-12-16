@@ -6,6 +6,7 @@ import { useSessionStore } from '@/state/sessionStore'
 import { peekInviteToken, clearInviteToken } from '@/app/inviteEntry'
 import { GlassButton, GlassCard, GlassInput, toastError, toastSuccess } from '@/ui'
 import { useT } from '@/i18n'
+import { LangSwitcher } from '@/i18n/LangSwitcher'
 
 // Вход по инвайту (§4.12): страница /join.
 // - Без сессии: просим войти (токен уже в sessionStorage, после логина вернёмся сюда).
@@ -65,6 +66,9 @@ export function JoinPage() {
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <GlassCard className="w-full" >
         <div style={{ maxWidth: 440, width: '100%', padding: 28, display: 'grid', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <LangSwitcher />
+          </div>
           <h1 style={{ margin: 0, fontSize: 20 }}>{t('invite.joinTitle')}</h1>
 
           {!me ? (

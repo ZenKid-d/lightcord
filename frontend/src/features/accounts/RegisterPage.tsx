@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { api, ApiError } from '@/api/client'
-import { GlassButton, GlassCard, GlassInput } from '@/ui'
+import { GlassActionButton, GlassCard, GlassInput } from '@/ui'
 import { useT } from '@/i18n'
+import { LangSwitcher } from '@/i18n/LangSwitcher'
 
 // Открытая регистрация по нику + почте + паролю. Создаётся ЗАЯВКА (pending),
 // доступ — только после подтверждения владельцем инстанса (AC-1). 409 раскрывает
@@ -54,6 +55,9 @@ export function RegisterPage() {
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <GlassCard style={{ maxWidth: 400, width: "100%", justifySelf: "center" }} className="w-full">
         <div style={{ maxWidth: 400, width: '100%', padding: 28, textAlign: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+            <LangSwitcher />
+          </div>
           <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>{t('auth.registerTitle')}</h1>
           <p style={{ margin: '0 0 20px', color: 'var(--lc-text-dim)', fontSize: 14 }}>
             {t('auth.registerSubtitle')}
@@ -97,9 +101,18 @@ export function RegisterPage() {
                 {error}
               </div>
             ) : null}
-            <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? t('auth.submitting') : t('auth.submitRequest')}
-            </GlassButton>
+            <GlassActionButton
+              material="tinted"
+              className="bg-sky-500 text-white"
+              type="submit"
+              pendingLabel={t('auth.submitting')}
+              successLabel={t('auth.requestSubmitted')}
+              errorLabel={t('auth.requestFailed')}
+              onAction={() => mutation.mutateAsync()}
+              onActionError={(err) => setError(err instanceof ApiError ? err.message : t('common.networkError'))}
+            >
+              {t('auth.submitRequest')}
+            </GlassActionButton>
           </form>
           <p style={{ marginTop: 16, fontSize: 13, color: 'var(--lc-text-dim)' }}>
             {t('auth.hasAccount')}{' '}

@@ -4,8 +4,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '@/api/client'
 import type { Me } from '@/api/types'
 import { useSessionStore } from '@/state/sessionStore'
-import { GlassButton, GlassCard, GlassInput, toastError } from '@/ui'
+import { GlassActionButton, GlassCard, GlassInput, toastError } from '@/ui'
 import { useT } from '@/i18n'
+import { LangSwitcher } from '@/i18n/LangSwitcher'
 
 const cardStyle: React.CSSProperties = {
   maxWidth: 400,
@@ -64,6 +65,9 @@ export function LoginPage() {
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <GlassCard style={{ maxWidth: 400, width: "100%", justifySelf: "center" }} className="w-full">
         <div style={cardStyle}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+            <LangSwitcher />
+          </div>
           <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>LightCord</h1>
           <p style={{ margin: '0 0 20px', color: 'var(--lc-text-dim)', fontSize: 14 }}>
             {t('auth.loginSubtitle')}
@@ -95,9 +99,18 @@ export function LoginPage() {
                 {error}
               </div>
             ) : null}
-            <GlassButton material="tinted" className="bg-sky-500 text-white" type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? t('auth.signingIn') : t('auth.signIn')}
-            </GlassButton>
+            <GlassActionButton
+              material="tinted"
+              className="bg-sky-500 text-white"
+              type="submit"
+              pendingLabel={t('auth.signingIn')}
+              successLabel={t('auth.signedIn')}
+              errorLabel={t('auth.loginFailed')}
+              onAction={() => mutation.mutateAsync()}
+              onActionError={() => setError(t('auth.loginFailed'))}
+            >
+              {t('auth.signIn')}
+            </GlassActionButton>
           </form>
           <p style={{ marginTop: 16, fontSize: 13, color: 'var(--lc-text-dim)' }}>
             {t('auth.noAccount')}{' '}

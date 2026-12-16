@@ -12,10 +12,12 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:8080',
-      '/ws': { target: 'ws://localhost:8080', ws: true },
-      '/healthz': 'http://localhost:8080',
-      '/readyz': 'http://localhost:8080',
+      // changeOrigin: false сохраняет Host браузера: origin-guard бэкенда
+      // сравнивает его с Origin, иначе любой вход с 5173 отклоняется.
+      '/api': { target: 'http://localhost:8080', changeOrigin: false },
+      '/ws': { target: 'ws://localhost:8080', ws: true, changeOrigin: false },
+      '/healthz': { target: 'http://localhost:8080', changeOrigin: false },
+      '/readyz': { target: 'http://localhost:8080', changeOrigin: false },
     },
   },
 })

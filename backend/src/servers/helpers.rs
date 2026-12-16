@@ -40,7 +40,7 @@ pub struct MemberDto {
 }
 
 pub async fn server_exists(pool: &PgPool, server_id: Uuid) -> AppResult<bool> {
-    let row: Option<(i64,)> = sqlx::query_as("SELECT 1 FROM servers WHERE id = $1")
+    let row: Option<(bool,)> = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM servers WHERE id = $1)")
         .bind(server_id).fetch_optional(pool).await?;
     Ok(row.is_some())
 }

@@ -35,6 +35,9 @@ pub enum ClientFrame {
     Sub { topic: Topic },
     Unsub { topic: Topic },
     Activity,
+    // rename_all gives `client_visibility`; the frontend has always sent `client.visibility`,
+    // so the alias keeps old clients working while the canonical name stays snake_case.
+    #[serde(alias = "client.visibility")]
     ClientVisibility { visible: bool },
     // Voice frames (S5, frozen names). Frontend (types.ts) sends
     // `channelId` on join and omits it on leave/state/speaking/signal —
@@ -104,5 +107,12 @@ mod tests {
         let sf = ServerFrame::Error { code: "forbidden".into() };
         let s2 = serde_json::to_string(&sf).unwrap();
         assert!(s2.contains("\"code\":\"forbidden\""));
+    }
+    #[test]
+    fn client_visibility_accepts_both_spellings() {
+        for s in [r#"{"type":"client_visibility","visible":true}"#, r#"{"type":"client.visibility","visible":true}"#] {
+            let f: ClientFrame = serde_json::from_str(s).unwrap();
+            assert!(matches!(f, ClientFrame::ClientVisibility { visible: true }), "{s}");
+        }
     }
 }

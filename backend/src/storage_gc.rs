@@ -114,14 +114,14 @@ pub async fn sweep_once(state: &AppState) -> anyhow::Result<usize> {
 }
 
 async fn db_owns_key(state: &AppState, key: &str) -> bool {
-    let att: Option<(i64,)> = sqlx::query_as(
-        "SELECT 1 FROM attachments WHERE storage_key = $1 OR thumb_key = $1",
+    let att: Option<(bool,)> = sqlx::query_as(
+        "SELECT EXISTS(SELECT 1 FROM attachments WHERE storage_key = $1 OR thumb_key = $1)",
     ).bind(key).fetch_optional(&state.pool).await.ok().flatten();
     if att.is_some() { return true; }
-    let av: Option<(i64,)> = sqlx::query_as("SELECT 1 FROM users WHERE avatar_key = $1")
+    let av: Option<(bool,)> = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM users WHERE avatar_key = $1)")
         .bind(key).fetch_optional(&state.pool).await.ok().flatten();
     if av.is_some() { return true; }
-    let ic: Option<(i64,)> = sqlx::query_as("SELECT 1 FROM servers WHERE icon_key = $1")
+    let ic: Option<(bool,)> = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM servers WHERE icon_key = $1)")
         .bind(key).fetch_optional(&state.pool).await.ok().flatten();
     ic.is_some()
 }

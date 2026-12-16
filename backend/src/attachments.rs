@@ -57,12 +57,12 @@ async fn membership_ok_for_attachment(
         r.map(|x| x.0)
     } else { None };
     let allowed = if let Some(sid) = server_id {
-        let m: Option<(i64,)> = sqlx::query_as("SELECT 1 FROM server_members WHERE server_id = $1 AND user_id = $2")
+        let m: Option<(bool,)> = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM server_members WHERE server_id = $1 AND user_id = $2)")
             .bind(sid).bind(user.user_id).fetch_optional(&state.pool).await?;
         m.is_some()
     } else if let Some(dm) = dm_id {
-        let m: Option<(i64,)> = sqlx::query_as(
-            "SELECT 1 FROM dm_threads WHERE id = $1 AND (user_low = $2 OR user_high = $2)",
+        let m: Option<(bool,)> = sqlx::query_as(
+            "SELECT EXISTS(SELECT 1 FROM dm_threads WHERE id = $1 AND (user_low = $2 OR user_high = $2))",
         ).bind(dm).bind(user.user_id).fetch_optional(&state.pool).await?;
         m.is_some()
     } else { false };

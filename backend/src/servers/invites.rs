@@ -81,8 +81,8 @@ pub async fn join_invite(
         return Err(AppError::Validation("invite_revoked"));
     }
     // Banned users cannot rejoin (403). Already-member is idempotent 201.
-    let banned: Option<(i64,)> = sqlx::query_as(
-        "SELECT 1 FROM server_bans WHERE server_id = $1 AND user_id = $2",
+    let banned: Option<(bool,)> = sqlx::query_as(
+        "SELECT EXISTS(SELECT 1 FROM server_bans WHERE server_id = $1 AND user_id = $2)",
     ).bind(server_id).bind(user.user_id).fetch_optional(&state.pool).await?;
     if banned.is_some() {
         return Err(AppError::Forbidden);

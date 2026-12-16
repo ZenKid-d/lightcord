@@ -459,12 +459,22 @@ async fn heartbeat_pass(
         v.sort(); v.dedup(); v
     };
     for sid in session_ids {
-        let alive: Option<(i64,)> = sqlx::query_as(
-            "SELECT 1 FROM sessions WHERE id = $1 AND expires_at > $2",
+        // EXISTS yields a boolean; `SELECT 1` would be int4 and fail to decode as i64.
+        // The error must not be swallowed: only a row that says the session is gone may revoke it.
+        let alive: Result<Option<(bool,)>, _> = sqlx::query_as(
+            "SELECT EXISTS(SELECT 1 FROM sessions WHERE id = $1 AND expires_at > $2)",
         )
         .bind(sid).bind(Utc::now())
-        .fetch_optional(pool).await.ok().flatten();
-        if alive.is_none() {
+        .fetch_optional(pool).await;
+        let alive = match alive {
+            Ok(Some((alive,))) => alive,
+            Ok(None) => false,
+            Err(err) => {
+                tracing::warn!(%err, session_id = %sid, "heartbeat: session check failed, keeping session");
+                continue;
+            }
+        };
+        if !alive {
             streams.cancel_session(sid);
             // S5: expired/revoked session leaves voice immediately (no grace).
             {
@@ -512,31 +522,29 @@ async fn heartbeat_pass(
 }
 
 pub async fn membership_still_valid(pool: &PgPool, user_id: Uuid, topic: &Topic) -> bool {
+    // EXISTS yields a boolean; `SELECT 1` is int4 and fails to decode as i64.
+    // A failed check drops the subscription (safe): never keep access on an unreadable answer.
+    async fn exists(pool: &PgPool, sql: &str, a: Uuid, b: Uuid) -> bool {
+        sqlx::query_scalar::<_, bool>(sql)
+            .bind(a).bind(b).fetch_optional(pool).await.ok().flatten().unwrap_or(false)
+    }
     match topic {
         Topic::User { id } => *id == user_id,
         Topic::Server { id } => {
-            sqlx::query_scalar::<_, i64>("SELECT 1 FROM server_members WHERE server_id=$1 AND user_id=$2")
-                .bind(id).bind(user_id).fetch_optional(pool).await.ok().flatten().is_some()
+            exists(pool, "SELECT EXISTS(SELECT 1 FROM server_members WHERE server_id=$1 AND user_id=$2)", *id, user_id).await
         }
         Topic::Channel { id } => {
-            sqlx::query_scalar::<_, i64>(
-                "SELECT 1 FROM channels ch JOIN server_members sm ON sm.server_id = ch.server_id \
-                 WHERE ch.id=$1 AND sm.user_id=$2",
-            )
-            .bind(id).bind(user_id).fetch_optional(pool).await.ok().flatten().is_some()
+            exists(pool,
+                "SELECT EXISTS(SELECT 1 FROM channels ch JOIN server_members sm ON sm.server_id = ch.server_id \
+                 WHERE ch.id=$1 AND sm.user_id=$2)", *id, user_id).await
         }
         Topic::Dm { id } => {
-            sqlx::query_scalar::<_, i64>(
-                "SELECT 1 FROM dm_threads WHERE id=$1 AND (user_low=$2 OR user_high=$2)",
-            )
-            .bind(id).bind(user_id).fetch_optional(pool).await.ok().flatten().is_some()
+            exists(pool, "SELECT EXISTS(SELECT 1 FROM dm_threads WHERE id=$1 AND (user_low=$2 OR user_high=$2))", *id, user_id).await
         }
         Topic::Voice { channel_id } => {
-            sqlx::query_scalar::<_, i64>(
-                "SELECT 1 FROM channels ch JOIN server_members sm ON sm.server_id = ch.server_id \
-                 WHERE ch.id=$1 AND ch.kind='voice' AND sm.user_id=$2",
-            )
-            .bind(channel_id).bind(user_id).fetch_optional(pool).await.ok().flatten().is_some()
+            exists(pool,
+                "SELECT EXISTS(SELECT 1 FROM channels ch JOIN server_members sm ON sm.server_id = ch.server_id \
+                 WHERE ch.id=$1 AND ch.kind='voice' AND sm.user_id=$2)", *channel_id, user_id).await
         }
     }
 }

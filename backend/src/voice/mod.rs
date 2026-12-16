@@ -11,10 +11,10 @@ use uuid::Uuid;
 /// DB half of `can_join_voice`: channel exists, is a voice channel, and the
 /// actor is a member of the channel's server. Pure half: [`state::can_join_voice_pure`].
 pub async fn can_join_voice(pool: &PgPool, user_id: Uuid, channel_id: Uuid) -> bool {
-    let is_member: Option<i64> = sqlx::query_scalar(
-        "SELECT 1 FROM channels ch \
+    let is_member: Option<bool> = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM channels ch \
          JOIN server_members sm ON sm.server_id = ch.server_id \
-         WHERE ch.id = $1 AND ch.kind = 'voice' AND sm.user_id = $2",
+         WHERE ch.id = $1 AND ch.kind = 'voice' AND sm.user_id = $2)",
     )
     .bind(channel_id)
     .bind(user_id)

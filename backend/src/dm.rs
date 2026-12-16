@@ -83,7 +83,7 @@ pub async fn create_dm(
         return Err(AppError::Validation("cannot_dm_self"));
     }
     // peer must exist
-    let exists: Option<(i64,)> = sqlx::query_as("SELECT 1 FROM users WHERE id = $1")
+    let exists: Option<(bool,)> = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)")
         .bind(req.user_id).fetch_optional(&state.pool).await?;
     if exists.is_none() { return Err(AppError::NotFound) }
     let (lo, hi) = if user.user_id < req.user_id { (user.user_id, req.user_id) } else { (req.user_id, user.user_id) };

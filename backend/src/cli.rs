@@ -69,7 +69,7 @@ pub async fn create_owner(pool: &PgPool, nickname: &str, email: &str, password: 
     let hash = crate::auth::password::hash_password(password)
         .map_err(|_| crate::error::AppError::InternalMsg("hash failed".into()))?;
     // One instance owner only (partial unique index). Second call fails with Conflict.
-    let existing: Option<(i64,)> = sqlx::query_as("SELECT 1 FROM users WHERE is_instance_owner LIMIT 1")
+    let existing: Option<(bool,)> = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM users WHERE is_instance_owner)")
         .fetch_optional(pool).await?;
     if existing.is_some() {
         return Err(crate::error::AppError::Conflict("instance_owner_exists"));

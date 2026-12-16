@@ -70,20 +70,20 @@ pub async fn register(
     let hash = hash_password(&req.password).map_err(|_| AppError::InternalMsg("hash failed".into()))?;
 
     // Conflict among users and pending applications (accepted disclosure for closed instance, R8).
-    let dup_user: Option<(i64,)> = sqlx::query_as(
-        "SELECT 1 FROM users WHERE nickname = $1::citext OR email = $2::citext",
+    let dup_user: Option<(bool,)> = sqlx::query_as(
+        "SELECT EXISTS(SELECT 1 FROM users WHERE nickname = $1::citext OR email = $2::citext)",
     )
     .bind(&req.nickname).bind(&req.email)
     .fetch_optional(&state.pool).await?;
     if dup_user.is_some() {
         return Err(AppError::Conflict(if nickname_taken_by_user(&state.pool, &req.nickname).await { "nickname_taken" } else { "email_taken" }));
     }
-    let dup_pending_name: Option<(i64,)> = sqlx::query_as(
-        "SELECT 1 FROM registration_applications WHERE status='pending' AND nickname = $1::citext",
+    let dup_pending_name: Option<(bool,)> = sqlx::query_as(
+        "SELECT EXISTS(SELECT 1 FROM registration_applications WHERE status='pending' AND nickname = $1::citext)",
     ).bind(&req.nickname).fetch_optional(&state.pool).await?;
     if dup_pending_name.is_some() { return Err(AppError::Conflict("nickname_taken")); }
-    let dup_pending_mail: Option<(i64,)> = sqlx::query_as(
-        "SELECT 1 FROM registration_applications WHERE status='pending' AND email = $1::citext",
+    let dup_pending_mail: Option<(bool,)> = sqlx::query_as(
+        "SELECT EXISTS(SELECT 1 FROM registration_applications WHERE status='pending' AND email = $1::citext)",
     ).bind(&req.email).fetch_optional(&state.pool).await?;
     if dup_pending_mail.is_some() { return Err(AppError::Conflict("email_taken")); }
 
@@ -99,8 +99,8 @@ pub async fn register(
 }
 
 async fn nickname_taken_by_user(pool: &PgPool, nickname: &str) -> bool {
-    sqlx::query_scalar::<_, i64>("SELECT 1 FROM users WHERE nickname = $1::citext")
-        .bind(nickname).fetch_optional(pool).await.ok().flatten().is_some()
+    sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM users WHERE nickname = $1::citext)")
+        .bind(nickname).fetch_optional(pool).await.ok().flatten().unwrap_or(false)
 }
 
 async fn notify_owner_pending(state: &AppState) {
@@ -298,8 +298,8 @@ async fn decide(state: &AppState, actor_id: Uuid, app_id: Uuid, approve: bool) -
     if approve {
         let hash = hash_opt.ok_or(AppError::InternalMsg("missing application hash".into()))?;
         // Conflict with existing user -> 409, application stays pending (tx rollback via drop).
-        let exists: Option<(i64,)> = sqlx::query_as(
-            "SELECT 1 FROM users WHERE nickname = $1::citext OR email = $2::citext",
+        let exists: Option<(bool,)> = sqlx::query_as(
+            "SELECT EXISTS(SELECT 1 FROM users WHERE nickname = $1::citext OR email = $2::citext)",
         ).bind(&nickname).bind(&email).fetch_optional(&mut *tx).await?;
         if exists.is_some() {
             return Err(AppError::Conflict("nickname_or_email_taken"));

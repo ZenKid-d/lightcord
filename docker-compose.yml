@@ -48,9 +48,18 @@ services:
   coturn:
     image: coturn/coturn:latest
     network_mode: host
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN required}
+      PRIVATE_IP: ${PRIVATE_IP:?PRIVATE_IP required}
+      PUBLIC_IP: ${PUBLIC_IP:?PUBLIC_IP required}
+      TURN_SECRET: ${TURN_SECRET:?TURN_SECRET required}
+      TURN_MIN_PORT: ${TURN_MIN_PORT:-49152}
+      TURN_MAX_PORT: ${TURN_MAX_PORT:-49352}
+      TOTAL_QUOTA: ${TOTAL_QUOTA:-}
     volumes:
-      - ./deploy/coturn/turnserver.conf:/etc/turnserver.conf:ro
-    command: ["-c", "/etc/turnserver.conf"]
+      - ./deploy/coturn/turnserver.conf.tmpl:/etc/turnserver.conf.tmpl:ro
+      - ./deploy/coturn/entrypoint.sh:/usr/local/bin/entrypoint.sh:ro
+    entrypoint: ["sh", "/usr/local/bin/entrypoint.sh"]
 
 volumes:
   pgdata:

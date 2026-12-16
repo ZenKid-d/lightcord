@@ -61,7 +61,7 @@ export function LoginPage() {
 
   return (
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
-      <GlassCard className="w-full" >
+      <GlassCard style={{ maxWidth: 400, width: "100%", justifySelf: "center" }} className="w-full">
         <div style={cardStyle}>
           <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>LightCord</h1>
           <p style={{ margin: '0 0 20px', color: 'var(--lc-text-dim)', fontSize: 14 }}>

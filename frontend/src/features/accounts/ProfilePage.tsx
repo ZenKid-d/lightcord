@@ -77,7 +77,7 @@ export function ProfilePage() {
 
   return (
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
-      <GlassCard className="w-full" >
+      <GlassCard style={{ maxWidth: 480, width: "100%", justifySelf: "center" }} className="w-full">
         <div style={cardStyle}>
           <h1 style={{ margin: '0 0 16px', fontSize: 20 }}>{t('profile.title')}</h1>
           <div style={{ marginBottom: 16 }}><LangSwitcher /></div>

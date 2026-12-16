@@ -52,7 +52,7 @@ export function RegisterPage() {
 
   return (
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
-      <GlassCard className="w-full" >
+      <GlassCard style={{ maxWidth: 400, width: "100%", justifySelf: "center" }} className="w-full">
         <div style={{ maxWidth: 400, width: '100%', padding: 28 }}>
           <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>{t('auth.registerTitle')}</h1>
           <p style={{ margin: '0 0 20px', color: 'var(--lc-text-dim)', fontSize: 14 }}>

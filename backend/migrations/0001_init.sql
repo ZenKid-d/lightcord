@@ -203,7 +203,7 @@ CREATE INDEX s3_deletions_pending_idx ON s3_deletions (id) WHERE done_at IS NULL
 -- without hand-maintained key SELECT lists in each delete path.
 CREATE OR REPLACE FUNCTION enqueue_s3_delete(key text) RETURNS void
 LANGUAGE sql AS $$
-    INSERT INTO s3_deletions(storage_key) VALUES (key) WHERE key IS NOT NULL AND key <> '';
+    INSERT INTO s3_deletions(storage_key) SELECT key WHERE key IS NOT NULL AND key <> '';
 $$;
 
 CREATE OR REPLACE FUNCTION trg_attachments_delete() RETURNS trigger

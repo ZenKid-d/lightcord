@@ -30,7 +30,7 @@ export function AdminApplicationsPage() {
   })
 
   return (
-    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
+    <main style={{ minHeight: '100dvh', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'center', padding: 16 }}>
       <GlassCard style={{ maxWidth: 640, width: "100%", justifySelf: "center" }} className="w-full">
         <div style={cardStyle}>
           <h1 style={{ margin: '0 0 8px', fontSize: 20 }}>{t('adminApplications.title')}</h1>

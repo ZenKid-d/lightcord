@@ -192,10 +192,11 @@ export function Switch({
 
   if (!label) return <span data-theme={theme} className="inline-flex">{control}</span>
 
+  // max-w-full + min-w-0 on the row and label: a long label wraps instead of overflowing a narrow panel.
   return (
-    <div data-theme={theme} className={`inline-flex items-center gap-3 ${labelSide === 'left' ? 'flex-row-reverse' : ''}`}>
+    <div data-theme={theme} className={`inline-flex max-w-full min-w-0 items-center gap-3 ${labelSide === 'left' ? 'flex-row-reverse' : ''}`}>
       {control}
-      <label htmlFor={id} className="relative flex cursor-pointer flex-col select-none">
+      <label htmlFor={id} className="relative flex min-w-0 cursor-pointer flex-col select-none">
         <span className="text-[13px] font-medium text-neutral-900 dark:text-white">{label}</span>
         {description && <span className="text-[12px] text-neutral-500">{description}</span>}
       </label>

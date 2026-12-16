@@ -62,7 +62,7 @@ export function LoginPage() {
   }
 
   return (
-    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
+    <main style={{ minHeight: '100dvh', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'center', padding: 16 }}>
       <GlassCard style={{ maxWidth: 400, width: "100%", justifySelf: "center" }} className="w-full">
         <div style={cardStyle}>
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>

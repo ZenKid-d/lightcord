@@ -63,7 +63,7 @@ export function JoinPage() {
   }, [me, storedToken])
 
   return (
-    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
+    <main style={{ minHeight: '100dvh', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'center', padding: 16 }}>
       <GlassCard className="w-full" >
         <div style={{ maxWidth: 440, width: '100%', padding: 28, display: 'grid', gap: 14 }}>
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>

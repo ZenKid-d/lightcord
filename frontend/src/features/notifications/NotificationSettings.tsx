@@ -10,7 +10,8 @@ import { useT } from '@/i18n'
 // Разрешение браузера запрашивается ТОЛЬКО по жесту пользователя (кнопка ниже).
 // Загрузка начальных значений: GET /api/me/notification-settings (нет маршрута на бэкенде S4-стаба —
 // панель работает и с initial-пропсом; при ошибке загрузки остаётся дефолт dm_mentions).
-const cardStyle: React.CSSProperties = { maxWidth: 480, width: '100%', padding: 28 }
+// border-box: width 100% must include the padding, or the panel is 56px wider than its card on a phone.
+const cardStyle: React.CSSProperties = { maxWidth: 480, width: '100%', padding: 28, boxSizing: 'border-box', minWidth: 0 }
 
 async function urlBase64ToUint8Array(base64: string): Promise<Uint8Array> {
   const padding = '='.repeat((4 - (base64.length % 4)) % 4)

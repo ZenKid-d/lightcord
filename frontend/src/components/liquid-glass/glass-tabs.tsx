@@ -37,10 +37,11 @@ export type GlassTabsProps<T extends string> = {
   className?: string
 }
 
+// min-h, not h: a label that wraps on a narrow screen grows the pill instead of spilling out of it.
 const sizes = {
-  sm: 'h-7 px-3 text-xs gap-1.5 [&_svg]:size-3.5',
-  md: 'h-8 px-3.5 text-[13px] gap-1.5 [&_svg]:size-4',
-  lg: 'h-10 px-4 text-sm gap-2 [&_svg]:size-4',
+  sm: 'min-h-7 px-3 text-xs gap-1.5 [&_svg]:size-3.5',
+  md: 'min-h-8 px-3.5 text-[13px] gap-1.5 [&_svg]:size-4',
+  lg: 'min-h-10 px-4 text-sm gap-2 [&_svg]:size-4',
 }
 
 // Outer corners concentric with the pill items (`item half-height + p-1`).
@@ -63,6 +64,7 @@ export function GlassTabs<T extends string>({
 }: GlassTabsProps<T>) {
   const vertical = orientation === 'vertical'
   const corners = /(^|\s)!?rounded-/.test(className) ? '' : vertical ? stacked[size] : 'rounded-full'
+  // max-w-full/min-w-0 and wrapping items: long labels shrink instead of pushing the control past a phone-width container.
   return (
     <SegmentedControl<T>
       aria-label={aria['aria-label']}
@@ -73,7 +75,7 @@ export function GlassTabs<T extends string>({
       orientation={orientation}
       name={name}
       data-glass-host=""
-      className={`relative isolate inline-flex ${vertical ? 'flex-col items-stretch' : 'items-center'} gap-1 ${corners} bg-black/[0.05] p-1 dark:bg-white/[0.08] ${className}`}
+      className={`relative isolate inline-flex max-w-full min-w-0 ${vertical ? 'flex-col items-stretch' : 'items-center'} gap-1 ${corners} bg-black/[0.05] p-1 dark:bg-white/[0.08] ${className}`}
     >
       <GlassLens value={value} orientation={orientation} />
       {options.map((o) => {
@@ -83,7 +85,7 @@ export function GlassTabs<T extends string>({
             key={o.value}
             value={o.value}
             aria-label={o['aria-label']}
-            className={`relative inline-flex cursor-pointer items-center justify-center rounded-full font-semibold whitespace-nowrap transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] [&_svg]:shrink-0 ${sizes[size]} ${
+            className={`relative inline-flex min-w-0 cursor-pointer items-center justify-center rounded-full text-center font-semibold transition-colors duration-200 outline-none [[data-glass-moving]_&]:transition-none select-none focus-visible:ring-2 focus-visible:ring-[#3291FF] [&_svg]:shrink-0 ${sizes[size]} ${
               selected
                 ? 'text-neutral-900 dark:text-white [[data-glass-traveling]_&]:text-neutral-500 dark:[[data-glass-traveling]_&]:text-neutral-400'
                 : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'

@@ -18,7 +18,7 @@ export function PendingPage() {
   const submitted = formatSubmitted(params.get('submitted_at'), locale)
 
   return (
-    <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
+    <main style={{ minHeight: '100dvh', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', placeItems: 'center', padding: 16 }}>
       <GlassCard style={{ maxWidth: 420, width: "100%", justifySelf: "center" }} className="w-full">
         <div style={{ maxWidth: 420, width: '100%', padding: 28, display: 'grid', gap: 12, textAlign: 'center', justifyItems: 'center' }}>
           <div style={{ justifySelf: 'end' }}>

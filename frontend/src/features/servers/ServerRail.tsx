@@ -8,10 +8,9 @@ export interface ServerRailProps {
   servers: ServerSummary[]
   activeServerId: string | null
   onSelect: (serverId: string) => void
-  onCreate: () => void
 }
 
-export function ServerRail({ servers, activeServerId, onSelect, onCreate }: ServerRailProps) {
+export function ServerRail({ servers, activeServerId, onSelect }: ServerRailProps) {
   const t = useT()
   return (
     <nav aria-label={t('servers.railLabel')} data-testid="server-rail" style={{ display: 'grid', gap: 8, justifyItems: 'center', padding: 8 }}>
@@ -68,24 +67,6 @@ export function ServerRail({ servers, activeServerId, onSelect, onCreate }: Serv
           </span>
         )
       })}
-      <button data-allow-raw
-        type="button"
-        onClick={onCreate}
-        aria-label={t('servers.create')}
-        style={{
-          width: 48,
-          height: 48,
-          borderRadius: 16,
-          border: '1px dashed var(--lc-border)',
-          background: 'transparent',
-          color: 'var(--lc-text-dim)',
-          cursor: 'pointer',
-          fontSize: 22,
-          lineHeight: 1,
-        }}
-      >
-        +
-      </button>
     </nav>
   )
 }

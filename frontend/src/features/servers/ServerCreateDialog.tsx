@@ -49,7 +49,15 @@ export function ServerCreateDialog({ onCreated }: { onCreated?: (serverId: strin
 
   return (
     <GlassDialog open={open} onOpenChange={setOpen}>
-      <GlassDialogTrigger size="sm">{t('servers.create')}</GlassDialogTrigger>
+      <GlassDialogTrigger
+        size="sm"
+        material="tinted"
+        aria-label={t('servers.create')}
+        title={t('servers.create')}
+        className="!size-12 !rounded-2xl !p-0 text-xl leading-none"
+      >
+        +
+      </GlassDialogTrigger>
       <GlassDialogContent>
         <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
           <GlassDialogTitle>{t('servers.createTitle')}</GlassDialogTitle>

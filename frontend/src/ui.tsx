@@ -29,13 +29,29 @@ type OptimizedGlassInputProps = ComponentPropsWithoutRef<typeof KitGlassInput>
 
 export const GlassInput = forwardRef<HTMLInputElement, OptimizedGlassInputProps>(
   function GlassInput(props, ref) {
-    const { clearable, blur, ...rest } = props as OptimizedGlassInputProps & {
+    const { clearable, blur, onChange, onValueChange, ...rest } = props as OptimizedGlassInputProps & {
       clearable?: boolean
       blur?: number
+      onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void
+      onValueChange?: (value: string, details?: unknown) => void
     }
     void clearable
     void blur
-    return <KitGlassInput ref={ref} clearable={false} blur={2} {...rest} />
+    // Один канал обновления: SDK вызывает onValueChange на каждый символ;
+    // отсюда синхронно дёргаем пользовательский onChange с актуальным
+    // значением из DOM. Раньше onChange шёл отдельным React-каналом и при
+    // быстрой печати каналы расходились — терялись символы.
+    const handleValueChange = (next: string, details?: unknown) => {
+      onValueChange?.(next, details)
+      if (!onChange) return
+      const el = typeof document !== 'undefined' ? (document.activeElement as HTMLInputElement | null) : null
+      const evt = {
+        target: el && 'value' in el ? el : { value: next },
+        currentTarget: el && 'value' in el ? el : { value: next },
+      } as unknown as React.ChangeEvent<HTMLInputElement>
+      onChange(evt)
+    }
+    return <KitGlassInput ref={ref} clearable={false} blur={2} onValueChange={handleValueChange} {...rest} />
   },
 )
 export { GlassSearch } from '@/components/liquid-glass/glass-search'

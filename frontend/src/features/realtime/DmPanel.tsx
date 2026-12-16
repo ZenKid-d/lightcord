@@ -64,6 +64,7 @@ export function DmPanel({
         placeholder={t('dm.searchPlaceholder')}
         aria-label={t('dm.searchLabel')}
         className="w-full"
+        inputClassName="placeholder:text-white/45 dark:placeholder:text-white/45 [&::placeholder]:opacity-100"
       />
 
       {debounced.length >= 2 ? (

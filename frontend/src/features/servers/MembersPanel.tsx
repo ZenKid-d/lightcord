@@ -61,8 +61,8 @@ export function MembersPanel({
   const canModerate = isOwner || isAdmin
 
   return (
-    <section aria-label={t('members.title')} data-testid="members-panel" style={{ display: 'grid', gap: 8 }}>
-      <h3 style={{ margin: 0, fontSize: 12, color: 'var(--lc-text-dim)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+    <section aria-label={t('members.title')} data-testid="members-panel" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8, minWidth: 0 }}>
+      <h3 style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere', fontSize: 12, color: 'var(--lc-text-dim)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
         {t('members.title')} — {members.length}
       </h3>
       {members.length === 0 ? (

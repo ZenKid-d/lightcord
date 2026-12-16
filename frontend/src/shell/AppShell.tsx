@@ -31,6 +31,7 @@ const panel: React.CSSProperties = {
 export function AppShell({ rail, channels, chat, members, voiceBar, mobileTab, onMobileTab, profileLink }: AppShellProps) {
   const t = useT()
   const [membersOpen, setMembersOpen] = useState(false)
+  const [channelsOpen, setChannelsOpen] = useState(false)
   const isMobile = useIsMobile()
 
   if (isMobile) {
@@ -46,12 +47,22 @@ export function AppShell({ rail, channels, chat, members, voiceBar, mobileTab, o
           {members}
         </Drawer>
         {voiceBar}
-        <MobileNav tab={mobileTab} onChange={onMobileTab} />
+        <MobileNav
+          tab={mobileTab}
+          onChange={(tab) => {
+            // 'channels' - это чат: нажатие «Каналы» открывает список каналов,
+            // вкладки серверов и профиля держат свои drawer'ы.
+            onMobileTab(tab)
+            if (tab === 'channels') setChannelsOpen(true)
+          }}
+        />
         <Drawer open={mobileTab === 'servers'} title={t('nav.servers')} onClose={() => onMobileTab('channels')}>
           {rail}
           {profileLink ? <div style={{ marginTop: 12 }}>{profileLink}</div> : null}
         </Drawer>
-        <Drawer open={mobileTab === 'channels'} title={t('nav.channels')} onClose={() => onMobileTab('servers')}>
+        {/* 'channels' - это чат без drawer'а: список каналов открывается кнопкой
+            «Каналы» в нижней навигации, а не сам после входа. */}
+        <Drawer open={channelsOpen} title={t('nav.channels')} onClose={() => setChannelsOpen(false)}>
           {channels}
         </Drawer>
         <Drawer open={mobileTab === 'profile'} title={t('nav.profile')} side="right" onClose={() => onMobileTab('channels')}>

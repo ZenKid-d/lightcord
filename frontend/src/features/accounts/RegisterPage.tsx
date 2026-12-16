@@ -101,10 +101,11 @@ export function RegisterPage() {
                 {error}
               </div>
             ) : null}
+            {/* type="button": the form's onSubmit is the single submit path (see LoginPage). */}
             <GlassActionButton
               material="tinted"
               className="bg-sky-500 text-white"
-              type="submit"
+              type="button"
               pendingLabel={t('auth.submitting')}
               successLabel={t('auth.requestSubmitted')}
               errorLabel={t('auth.requestFailed')}

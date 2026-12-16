@@ -99,10 +99,12 @@ export function LoginPage() {
                 {error}
               </div>
             ) : null}
+            {/* type="button": the form's onSubmit is the single submit path; a submit-type
+                Action Button would also run onAction from its onClick, sending the login twice. */}
             <GlassActionButton
               material="tinted"
               className="bg-sky-500 text-white"
-              type="submit"
+              type="button"
               pendingLabel={t('auth.signingIn')}
               successLabel={t('auth.signedIn')}
               errorLabel={t('auth.loginFailed')}

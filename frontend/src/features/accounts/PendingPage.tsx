@@ -19,7 +19,7 @@ export function PendingPage() {
   return (
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <GlassCard style={{ maxWidth: 420, width: "100%", justifySelf: "center" }} className="w-full">
-        <div style={{ maxWidth: 420, width: '100%', padding: 28, display: 'grid', gap: 12 }}>
+        <div style={{ maxWidth: 420, width: '100%', padding: 28, display: 'grid', gap: 12, textAlign: 'center', justifyItems: 'center' }}>
           <h1 style={{ margin: 0, fontSize: 20 }}>{t('auth.pendingTitle')}</h1>
           <p style={{ margin: 0, color: 'var(--lc-text-dim)', fontSize: 14, lineHeight: 1.6 }}>
             {t('auth.pendingBody')}

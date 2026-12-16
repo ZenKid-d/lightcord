@@ -53,15 +53,15 @@ export function RegisterPage() {
   return (
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <GlassCard style={{ maxWidth: 400, width: "100%", justifySelf: "center" }} className="w-full">
-        <div style={{ maxWidth: 400, width: '100%', padding: 28 }}>
+        <div style={{ maxWidth: 400, width: '100%', padding: 28, textAlign: 'center' }}>
           <h1 style={{ margin: '0 0 4px', fontSize: 22 }}>{t('auth.registerTitle')}</h1>
           <p style={{ margin: '0 0 20px', color: 'var(--lc-text-dim)', fontSize: 14 }}>
             {t('auth.registerSubtitle')}
           </p>
-          <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
+          <form onSubmit={submit} style={{ display: 'grid', gap: 12, textAlign: 'left' }}>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
               {t('auth.nickname')}
-              <GlassInput
+              <GlassInput className="w-full"
                 value={nickname}
                 onChange={(e) => setNickname(e.target.value)}
                 autoComplete="nickname"
@@ -72,7 +72,7 @@ export function RegisterPage() {
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
               {t('auth.email')}
-              <GlassInput
+              <GlassInput className="w-full"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -83,7 +83,7 @@ export function RegisterPage() {
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
               {t('auth.passwordLength')}
-              <GlassInput
+              <GlassInput className="w-full"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

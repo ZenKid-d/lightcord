@@ -9,7 +9,7 @@ import { useLocale } from '@/i18n'
 import { LangSwitcher } from '@/i18n/LangSwitcher'
 import { NotificationSettingsPanel } from '@/features/notifications/NotificationSettings'
 
-const cardStyle: React.CSSProperties = { maxWidth: 480, width: '100%', padding: 28 }
+const cardStyle: React.CSSProperties = { maxWidth: 480, width: '100%', padding: 28, textAlign: 'center' }
 
 // Профиль: ник (PATCH /api/me), аватарка (PUT /api/me/avatar, только png/jpeg/gif/webp ≤2 МиБ).
 // Аватар отдаётся GET /api/users/{id}/avatar — любому аутентифицированному (P2: членство инстанса).
@@ -120,7 +120,7 @@ export function ProfilePage() {
           <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
               {t('auth.nickname')}
-              <GlassInput value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={32} aria-label={t('auth.nickname')} />
+              <GlassInput className="w-full" value={nickname} onChange={(e) => setNickname(e.target.value)} maxLength={32} aria-label={t('auth.nickname')} />
             </label>
             {error ? (
               <div role="alert" style={{ color: 'var(--lc-danger)', fontSize: 13 }}>

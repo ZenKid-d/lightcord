@@ -83,7 +83,7 @@ export function JoinPage() {
               {!storedToken ? (
                 <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
                   {t('invite.pasteToken')}
-                  <GlassInput
+                  <GlassInput className="w-full"
                     value={manualToken}
                     onChange={(e) => setManualToken(e.target.value)}
                     aria-label={t('invite.tokenLabel')}

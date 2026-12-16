@@ -11,6 +11,7 @@ const cardStyle: React.CSSProperties = {
   maxWidth: 400,
   width: '100%',
   padding: 28,
+  textAlign: 'center',
 }
 
 // Вход: ник или почта + пароль. Неверный пароль — всегда 401 одинаково;
@@ -70,7 +71,7 @@ export function LoginPage() {
           <form onSubmit={submit} style={{ display: 'grid', gap: 12 }}>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
               {t('auth.loginOrEmail')}
-              <GlassInput
+              <GlassInput className="w-full"
                 value={login}
                 onChange={(e) => setLogin(e.target.value)}
                 autoComplete="username"
@@ -80,7 +81,7 @@ export function LoginPage() {
             </label>
             <label style={{ display: 'grid', gap: 6, fontSize: 13 }}>
               {t('auth.password')}
-              <GlassInput
+              <GlassInput className="w-full"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

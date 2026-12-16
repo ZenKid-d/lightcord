@@ -7,7 +7,7 @@ import { useLocale } from '@/i18n'
 
 // Админка владельца инстанса: заявки на регистрацию (pending), approve/reject.
 // Доступна только владельцу (RequireOwner на маршруте + проверка на бэкенде).
-const cardStyle: React.CSSProperties = { maxWidth: 640, width: '100%', padding: 28 }
+const cardStyle: React.CSSProperties = { maxWidth: 640, width: '100%', padding: 28, textAlign: 'center' }
 
 export function AdminApplicationsPage() {
   const { t, locale } = useLocale()

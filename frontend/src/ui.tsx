@@ -51,7 +51,22 @@ export const GlassInput = forwardRef<HTMLInputElement, OptimizedGlassInputProps>
       } as unknown as React.ChangeEvent<HTMLInputElement>
       onChange(evt)
     }
-    return <KitGlassInput ref={ref} clearable={false} blur={2} onValueChange={handleValueChange} {...rest} />
+    // Светлее: tinted-стекло берёт фон из нашего класса вместо почти чёрного
+    // дефолта clear-материала в тёмной теме. className мержится с пользовательским.
+    const lightClass = ['bg-white/12 dark:bg-white/14 border border-white/15', rest.className ?? '']
+      .filter(Boolean)
+      .join(' ')
+    return (
+      <KitGlassInput
+        ref={ref}
+        clearable={false}
+        blur={2}
+        material="tinted"
+        onValueChange={handleValueChange}
+        {...rest}
+        className={lightClass}
+      />
+    )
   },
 )
 export { GlassSearch } from '@/components/liquid-glass/glass-search'

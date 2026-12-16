@@ -106,16 +106,23 @@ export interface DmThreadSummary {
 
 // --- WS кадры (§4.9) ---
 
+/** Топик подписки; серверный формат: {type, id} (backend ws::protocol::Topic). */
+export type WsTopic =
+  | { type: 'server'; id: string }
+  | { type: 'channel'; id: string }
+  | { type: 'dm'; id: string }
+  | { type: 'voice'; channel_id: string }
+
 export type WsClientFrame =
-  | { type: 'sub'; scope: 'server' | 'channel' | 'dm' | 'voice'; id: string }
-  | { type: 'unsub'; scope: 'server' | 'channel' | 'dm' | 'voice'; id: string }
+  | { type: 'sub'; topic: WsTopic }
+  | { type: 'unsub'; topic: WsTopic }
   | { type: 'activity' }
-  | { type: 'client.visibility'; visible: boolean }
-  | { type: 'voice.join'; channelId: string }
-  | { type: 'voice.leave'; channel_id?: string }
-  | { type: 'voice.state'; muted: boolean; deafened: boolean; channel_id?: string }
-  | { type: 'voice.speaking'; speaking: boolean; channel_id?: string }
-  | { type: 'voice.signal'; to: string; data: unknown; channel_id?: string }
+  | { type: 'client_visibility'; visible: boolean }
+  | { type: 'voice_join'; channelId: string }
+  | { type: 'voice_leave'; channel_id?: string }
+  | { type: 'voice_state'; muted: boolean; deafened: boolean; channel_id?: string }
+  | { type: 'voice_speaking'; speaking: boolean; channel_id?: string }
+  | { type: 'voice_signal'; to: string; data: unknown; channel_id?: string }
 
 export type WsServerFrame =
   | { type: 'presence.updated'; user_id: string; presence: PresenceStatus }

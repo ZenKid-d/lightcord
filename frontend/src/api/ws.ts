@@ -59,7 +59,7 @@ export const useWsStore = create<WsState>((set, get) => {
       reconnectDelay = 1000
       set({ status: 'open' })
       // Начальная видимость — чтобы сервер знал, можно ли пушить.
-      ws.send(JSON.stringify({ type: 'client.visibility', visible: document.visibilityState === 'visible' } satisfies WsClientFrame))
+      ws.send(JSON.stringify({ type: 'client_visibility', visible: document.visibilityState === 'visible' } satisfies WsClientFrame))
     }
     ws.onmessage = (ev) => {
       try {
@@ -106,6 +106,6 @@ export const useWsStore = create<WsState>((set, get) => {
 // Видимость вкладки → сервер (правило push: нет видимого клиента → push, 4.10).
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
-    useWsStore.getState().send({ type: 'client.visibility', visible: document.visibilityState === 'visible' })
+    useWsStore.getState().send({ type: 'client_visibility', visible: document.visibilityState === 'visible' })
   })
 }

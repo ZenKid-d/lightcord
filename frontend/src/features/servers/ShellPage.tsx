@@ -95,7 +95,7 @@ export function ShellPage() {
   // WS-подписки и реакции на серверные кадры.
   useEffect(() => {
     const send = useWsStore.getState().send
-    if (effectiveServerId) send({ type: 'sub', scope: 'server', id: effectiveServerId })
+    if (effectiveServerId) send({ type: 'sub', topic: { type: 'server', id: effectiveServerId } })
     const off = onWsFrame((frame) => {
       if (frame.type === 'unread.updated') {
         useUnreadStore.getState().applyFrame(frame)
@@ -119,7 +119,7 @@ export function ShellPage() {
       }
     })
     return () => {
-      if (effectiveServerId) send({ type: 'unsub', scope: 'server', id: effectiveServerId })
+      if (effectiveServerId) send({ type: 'unsub', topic: { type: 'server', id: effectiveServerId } })
       off()
     }
   }, [effectiveServerId, queryClient])

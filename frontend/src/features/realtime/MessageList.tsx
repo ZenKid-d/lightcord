@@ -97,11 +97,11 @@ export function MessageList({ channelId, dmThreadId, scope, meId, canDeleteOther
   // WS-подписка на топик канала/DM + resync-обработка.
   useEffect(() => {
     const send = useWsStore.getState().send
-    if (channelId) send({ type: 'sub', scope: 'channel', id: channelId })
-    if (dmThreadId) send({ type: 'sub', scope: 'dm', id: dmThreadId })
+    if (channelId) send({ type: 'sub', topic: { type: 'channel', id: channelId } })
+    if (dmThreadId) send({ type: 'sub', topic: { type: 'dm', id: dmThreadId } })
     return () => {
-      if (channelId) send({ type: 'unsub', scope: 'channel', id: channelId })
-      if (dmThreadId) send({ type: 'unsub', scope: 'dm', id: dmThreadId })
+      if (channelId) send({ type: 'unsub', topic: { type: 'channel', id: channelId } })
+      if (dmThreadId) send({ type: 'unsub', topic: { type: 'dm', id: dmThreadId } })
     }
   }, [channelId, dmThreadId])
 

@@ -103,7 +103,7 @@ export function usePeerMesh(): PeerMeshHandle {
   }, [closePeer, bumpRemote])
 
   const sendSignal = useCallback((to: string, data: unknown) => {
-    useWsStore.getState().send({ type: 'voice.signal', to, data, channel_id: channelRef.current ?? undefined })
+    useWsStore.getState().send({ type: 'voice_signal', to, data, channel_id: channelRef.current ?? undefined })
   }, [])
 
   const makePeer = useCallback((peerId: string, cfg: IceConfigResponse): PeerState => {
@@ -223,7 +223,7 @@ export function usePeerMesh(): PeerMeshHandle {
 
   const leave = useCallback(() => {
     window.clearTimeout(iceTimerRef.current)
-    useWsStore.getState().send({ type: 'voice.leave', channel_id: channelRef.current ?? undefined })
+    useWsStore.getState().send({ type: 'voice_leave', channel_id: channelRef.current ?? undefined })
     closeAllPeers()
     stopLocal()
     channelRef.current = null
@@ -239,7 +239,7 @@ export function usePeerMesh(): PeerMeshHandle {
     const cfg = await fetchIce()
     iceConfigRef.current = cfg.iceServers.length ? cfg : iceConfigRef.current
     channelRef.current = channelId
-    useWsStore.getState().send({ type: 'voice.join', channelId })
+    useWsStore.getState().send({ type: 'voice_join', channelId })
     // Существующие из roster создадут offer по кадру voice.roster (initiator — меньший id).
     // Плюс: если roster уже в сторе, инициируем сразу для известных пиров.
     const roster: VoiceParticipant[] = useVoiceStore.getState().rosters[channelId] ?? []

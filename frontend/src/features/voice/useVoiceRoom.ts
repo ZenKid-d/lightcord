@@ -43,7 +43,7 @@ export function useVoiceRoom(): VoiceRoomHandle {
   }, [])
 
   const onLocalSpeaking = useCallback((speaking: boolean) => {
-    useWsStore.getState().send({ type: 'voice.speaking', speaking, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
+    useWsStore.getState().send({ type: 'voice_speaking', speaking, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
   }, [])
 
   useSpeaking({
@@ -90,9 +90,9 @@ export function useVoiceRoom(): VoiceRoomHandle {
     (v: boolean) => {
       useVoiceStore.getState().setMuted(v)
       mesh.setMutedTrack(v)
-      useWsStore.getState().send({ type: 'voice.state', muted: v, deafened: useVoiceStore.getState().deafened, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
+      useWsStore.getState().send({ type: 'voice_state', muted: v, deafened: useVoiceStore.getState().deafened, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
       if (v) {
-        useWsStore.getState().send({ type: 'voice.speaking', speaking: false, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
+        useWsStore.getState().send({ type: 'voice_speaking', speaking: false, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
         if (meId) useVoiceStore.getState().setSpeaking(meId, false)
       }
     },
@@ -102,7 +102,7 @@ export function useVoiceRoom(): VoiceRoomHandle {
   const setDeafened = useCallback(
     (v: boolean) => {
       useVoiceStore.getState().setDeafened(v)
-      useWsStore.getState().send({ type: 'voice.state', muted: useVoiceStore.getState().muted, deafened: v, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
+      useWsStore.getState().send({ type: 'voice_state', muted: useVoiceStore.getState().muted, deafened: v, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
     },
     [mesh],
   )
@@ -165,7 +165,7 @@ export function useVoiceRoom(): VoiceRoomHandle {
   // Deafen: глушим удалённое воспроизведение (скрытые <audio> в VoiceBar смотрят стор).
   useEffect(() => {
     if (deafened) {
-      useWsStore.getState().send({ type: 'voice.speaking', speaking: false, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
+      useWsStore.getState().send({ type: 'voice_speaking', speaking: false, channel_id: useVoiceStore.getState().myChannelId ?? undefined })
     }
   }, [deafened])
 

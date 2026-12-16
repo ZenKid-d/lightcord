@@ -26,6 +26,9 @@ function AuthedShell() {
 export default function App() {
   const t = useT()
   useInviteEntry()
+  // Сессия грузится один раз на всё приложение: и шелл, и защищённые
+  // маршруты (/profile, /admin/applications) читают один кэш ['me'].
+  useMe()
   return (
     <BrowserRouter>
       <GlassToaster aria-label={t('common.notifications')} />

@@ -75,7 +75,9 @@ export function MembersPanel({
             return (
               <li
                 key={m.user_id}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 10, background: 'var(--lc-panel)' }}
+                // minWidth 0 + перенос: в узкой панели бейдж роли и метки уходят
+                // на вторую строку, а ник не сжимается в точку (см. ник ниже).
+                style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 10, background: 'var(--lc-panel)', minWidth: 0, overflow: 'hidden' }}
               >
                 {m.avatar_url ? (
                   <img src={m.avatar_url} alt="" width={28} height={28} style={{ borderRadius: '50%', objectFit: 'cover' }} />
@@ -97,7 +99,7 @@ export function MembersPanel({
                     {m.nickname.slice(0, 1).toUpperCase()}
                   </span>
                 )}
-                <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 14 }}>
+                <span style={{ flex: 1, minWidth: 72, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 14 }}>
                   {m.nickname}
                   {isSelf ? <span style={{ color: 'var(--lc-text-dim)' }}> {t('members.youMark')}</span> : null}
                 </span>
@@ -111,7 +113,13 @@ export function MembersPanel({
                     flexShrink: 0,
                   }}
                 />
-                {m.role === 'admin' ? <GlassBadge>{t('members.adminBadge')}</GlassBadge> : null}
+                {m.role === 'admin' ? (
+                  // maxWidth + clip: бейдж стеклянный и не сжимается сам, в узкой панели он
+                  // должен обрезаться, а не растягивать строку участника.
+                  <span style={{ flexShrink: 1, minWidth: 0, display: 'inline-flex', maxWidth: '100%', overflow: 'hidden' }}>
+                    <GlassBadge>{t('members.adminBadge')}</GlassBadge>
+                  </span>
+                ) : null}
                 {!isSelf && onOpenDm ? (
                   <GlassButton size="sm" onClick={() => onOpenDm(m.user_id)} aria-label={t('members.writeTo', { nickname: m.nickname })}>
                     ✉
@@ -150,7 +158,7 @@ export function MembersPanel({
                     </GlassMenuContent>
                   </GlassMenu>
                 ) : null}
-                {isOwnerRow ? <span style={{ fontSize: 11, color: 'var(--lc-text-dim)' }}>{t('members.ownerBadge')}</span> : null}
+                {isOwnerRow ? <span style={{ fontSize: 11, color: 'var(--lc-text-dim)', flexShrink: 0 }}>{t('members.ownerBadge')}</span> : null}
               </li>
             )
           })}

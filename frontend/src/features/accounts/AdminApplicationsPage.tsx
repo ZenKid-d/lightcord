@@ -94,7 +94,7 @@ export function AdminApplicationsPage() {
           )}
 
           <p style={{ marginTop: 20, fontSize: 13 }}>
-            <Link to="/" style={{ color: 'var(--lc-accent)' }}>
+            <Link to="/" style={{ color: 'var(--lc-accent)', display: 'inline-block', minHeight: 24, padding: '3px 0' }}>
               {t('common.toChat')}
             </Link>
           </p>
